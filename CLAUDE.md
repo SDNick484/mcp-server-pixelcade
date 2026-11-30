@@ -21,7 +21,8 @@ reasoning behind non-obvious changes instead of only making them.
 - `src/pixelcade_mcp/doctor.py`: layer-by-layer checks; `STEP` maps layers to HARDWARE_VALIDATION.md steps
 - `src/pixelcade_mcp/sim/fake_pixelweb.py`: wire-level fake pixelweb (real HTTP, raw paths recorded,
   `routes`/`slow_s`/`drop` faults); used by the tests and `simulate`
-- `src/pixelcade_mcp/logsafe.py`, `tasks.py`, `ratelimit.py` (and their tests): shared with the sibling
+- `src/pixelcade_mcp/logsafe.py`, `tasks.py`, `ratelimit.py`, `feedback.py` (and their tests;
+  `feedback.py` is carried unregistered, so no tool uses it): shared with the sibling
   servers, synced from `mcp-server-shared` by `scripts/sync_shared.py` at the commit in `shared.lock`.
   `tasks.py` and `ratelimit.py` aren't used here yet. `remote.py` (and `test_remote.py`): the Streamable
   HTTP transport behind Cloudflare Access, for `serve --http`.
