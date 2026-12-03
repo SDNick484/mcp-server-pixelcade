@@ -25,7 +25,7 @@ import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Annotated, Literal, TypeVar
+from typing import Annotated, Literal, NotRequired, TypeVar
 
 from mcp.server import MCPServer
 from pydantic import Field
@@ -47,7 +47,7 @@ from .client import (
 from .config import ClockStyle, SportsLeague, load_settings
 from .effects import EFFECTS, PATTERNS, EffectCategory
 from .limits import MARQUEE, PULSE, WIDGET, bucket
-from .lookup import unknown_with_suggestions
+from .lookup import suggest, unknown_with_suggestions
 from .ratelimit import TokenBucket, refusal
 from .remote import request_state_security, tier
 from .tools import ACT, ACT_IDEMPOTENT, READ_ONLY, trim_tools
@@ -251,6 +251,7 @@ class ArtworkList(TypedDict):
     matches: int  # after the contains/kind filters
     artwork: list[Artwork]
     truncated: bool
+    note: NotRequired[str]  # only when a filter matched nothing: what was searched, close names, a next step
 
 
 @mcp.tool(title="List marquee artwork", annotations=READ_ONLY)
@@ -323,7 +324,18 @@ async def pixelcade_list_artwork(
         rows = sorted((r for r in rows if needle in r["name"].lower()), key=lambda r: _rank(r["name"], needle))
     if kind != "any":
         rows = [r for r in rows if r[kind]]
-    return ArtworkList(folder=f, total=total, matches=len(rows), artwork=rows[:limit], truncated=len(rows) > limit)
+    result = ArtworkList(folder=f, total=total, matches=len(rows), artwork=rows[:limit], truncated=len(rows) > limit)
+    if not rows and total:
+        what = f"names containing {contains.strip()!r}" if contains else f"{kind} names"
+        if contains and kind != "any":
+            what += f" with a {kind} version"
+        close = suggest(contains, (r["name"] for r in parse_artwork(data)), limit=5) if contains else []
+        hint = f" Closest names: {', '.join(repr(c) for c in close)}." if close else ""
+        result["note"] = (
+            f"Nothing in {f!r} matched {what} (searched all {total} names).{hint} "
+            "Try a shorter or different word, or omit contains and kind to browse."
+        )
+    return result
 
 
 def _rank(name: str, needle: str) -> tuple[int, str]:

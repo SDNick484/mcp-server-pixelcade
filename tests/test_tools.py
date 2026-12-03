@@ -124,6 +124,22 @@ async def test_list_artwork_ranks_best_matches_first(mcp_client, fake):
     assert [a["name"] for a in r["artwork"]] == ["pac", "Pac-Man (Midway)", "pacman", "20pacgal", "mspacman"]
 
 
+async def test_list_artwork_no_match_says_what_was_searched(mcp_client, fake):
+    r = (await call(mcp_client, "pixelcade_list_artwork", folder="mame", contains="zzzz")).structured_content
+    assert r["matches"] == 0 and r["artwork"] == [] and r["total"] == 10
+    assert "'zzzz'" in r["note"] and "searched all 10 names" in r["note"] and "browse" in r["note"]
+
+
+async def test_list_artwork_no_match_suggests_close_names(mcp_client, fake):
+    r = (await call(mcp_client, "pixelcade_list_artwork", folder="mame", contains="pacmn")).structured_content
+    assert r["artwork"] == [] and "'pacman'" in r["note"]
+
+
+async def test_list_artwork_match_has_no_note(mcp_client, fake):
+    r = (await call(mcp_client, "pixelcade_list_artwork", folder="mame", contains="pac")).structured_content
+    assert "note" not in r
+
+
 async def test_list_artwork_kind_filter(mcp_client, fake):
     r = (await call(mcp_client, "pixelcade_list_artwork", folder="mame", kind="animated")).structured_content
     assert [a["name"] for a in r["artwork"]] == ["digdug", "pacman"]

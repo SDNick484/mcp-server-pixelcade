@@ -87,6 +87,24 @@ enables and restarts both services. CI runs `deploy/alpine/smoke-test.sh` in a s
 command on `PATH` against the simulator, and the OpenRC service (as its user, an MCP call over HTTP,
 Access settings from the env file).
 
+### In a container (optional)
+
+`deploy/docker/Dockerfile` builds a non-root image (user 10001) with an optional `config.json` in the `/data` volume:
+
+```sh
+docker build -f deploy/docker/Dockerfile -t mcp-server-pixelcade .
+docker run --rm -e PIXELCADE_URL=http://<arcade ip>:8080 mcp-server-pixelcade doctor
+docker run -d --name pixelcade -p 127.0.0.1:8718:8718 -v pixelcade-data:/data \
+  -e MCP_HTTP_BIND=0.0.0.0 -e PIXELCADE_URL=http://<arcade ip>:8080 \
+  -e CF_ACCESS_TEAM_DOMAIN=<team>.cloudflareaccess.com -e CF_ACCESS_AUD=<aud tag> \
+  mcp-server-pixelcade
+```
+
+Inside the container the server has to listen on `0.0.0.0`, which it refuses without the Access settings.
+The container needs TCP 8080 to the arcade (pixelweb); nothing is discovered, so `--network host` is not
+required. CI builds the image and checks that it runs as non-root and that `serve --http` answers `/healthz`
+(`deploy/docker/smoke-test.sh`). `deploy/docker/docker-compose.yml` is the same image under Compose.
+
 ### Service and Cloudflare
 
 The service runs `/opt/mcp-server-pixelcade/run.sh serve --http` under `supervise-daemon` (restarted if
