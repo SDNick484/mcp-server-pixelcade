@@ -88,6 +88,9 @@ From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/
   items carry `event=FEScroll`.
 - Zone stop (end an effect, LEDs not turned off) is `/ledstrip/zone/{zone}/stop`; no zone sends the server's
   own literal `all`, never a caller's value. What the LEDs show afterwards is unknown (PX-ZONE-STOP).
+- One effect on several zones (`also_zones`, at most 6 zones in all) is `/ledstrip/batch/simple?zones=a%2Cb&effect=e&...`:
+  the effect is a query value there, `color2` is refused (documented for one zone only), and the single-zone
+  path is sent for one zone (PX-BATCH).
 - Zone clear is `/ledstrip/zone/{zone}/clear`, like effect and flood (PX-ZONES). The reference also documents
   `/ledstrip/{zone}/clear`; the fake accepts both, the server sends the first.
 - EmulationStation hooks call `/arcade/stream/...?event=FEScroll` on scroll and `/attract/stop` on every
