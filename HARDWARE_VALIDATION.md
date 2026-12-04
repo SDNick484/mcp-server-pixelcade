@@ -63,8 +63,8 @@ Confirms PX-INFO.
 
 ## 2. Marquees
 
-Confirms PX-GET-API, PX-CURRENTGAME, PX-REPLIES, PX-IMAGES-LIST, PX-DEFAULT-MARQUEE; PX-LISTS was
-contradicted here (see 5).
+Confirms PX-GET-API, PX-CURRENTGAME, PX-REPLIES, PX-IMAGES-LIST, PX-DEFAULT-MARQUEE, PX-OVERLAY,
+PX-EFFECTS-LIST; PX-LISTS was contradicted here (see 5).
 
 1. `call show_game_marquee system=mame rom=galaga`: the Galaga marquee appears. **Record** the
    `(pixelweb: ...)` reply in `detail` (PX-REPLIES).
@@ -87,6 +87,24 @@ contradicted here (see 5).
 7. `call show_default_marquee`: **record** what appears (the default marquee, on the LED and on an LCD
    if you have one) and `curl -si http://$PIXELCADE_URL:8080/defaultmarquee | head -1` (PX-DEFAULT-MARQUEE).
    On a pixelweb older than 8.0.14, expect a refusal that names 8.0.14.
+8. Overlays (PX-OVERLAY). Pick a game with a GIF (`call list_artwork folder=mame kind=animated limit=5`),
+   scroll the frontend to a different game, and run `call play_overlay system=mame rom=<gif name>`.
+   **Record** whether the GIF plays once and the frontend's game marquee comes back by itself (`sent` should
+   end `?return`), the `(pixelweb: ...)` reply, and the response body from
+   `curl -si "http://$PIXELCADE_URL:8080/animation/overlay/mame/<gif name>?return" | head -20`. Then
+   `return_after=5` (back after about 5 s), `return_after=stay` (**record** what is left on the marquee), and
+   two overlays a second apart (**record** whether the second overlaps the first). Run `call get_status`
+   afterward and **record** whether `current_game` changed. With a locked clock
+   (`call show_widget widget=clock lock=true`), **record** whether an overlay plays; then `call stop_widgets`.
+   For the errors, `curl -si "http://$PIXELCADE_URL:8080/animation/overlay/mame/nosuchgame" | head -5`:
+   **record** the status and body (PX-REPLIES says missing artwork answers 200 and empty, the docs say it
+   is an error), and the status of a PNG-only game's overlay. If you can catch a "Write in progress", record
+   that too.
+9. Game event effects (PX-EFFECTS-LIST). `curl -si "http://$PIXELCADE_URL:8080/effects/list" | head -c 600`:
+   **record** the status, the shape, and the pixelweb version (needs 8.0.26; older should be 404, and
+   `call list_event_effects` then says so). Then `call list_event_effects limit=5`, and
+   `call play_overlay system=mameoutput rom=generic_shot`: **record** whether it plays on the LED and
+   whether the marquee returns. Try an effect with `led: false` and **record** the reply.
 
 ## 3. Text
 

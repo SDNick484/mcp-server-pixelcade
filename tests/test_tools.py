@@ -19,6 +19,7 @@ pytestmark = pytest.mark.anyio
 ALL_TOOLS = {
     "pixelcade_get_status",
     "pixelcade_list_artwork",
+    "pixelcade_list_event_effects",
     "pixelcade_list_pulse_effects",
     "pixelcade_show_game_marquee",
     "pixelcade_show_console_marquee",
@@ -27,6 +28,7 @@ ALL_TOOLS = {
     "pixelcade_show_default_marquee",
     "pixelcade_show_text",
     "pixelcade_play_animation",
+    "pixelcade_play_overlay",
     "pixelcade_show_widget",
     "pixelcade_stop_widgets",
     "pixelcade_blank_display",
@@ -77,7 +79,12 @@ async def test_every_tool_has_title_description_and_annotations(mcp_client):
 
 async def test_read_only_tools(mcp_client):
     read_only = {n for n, t in (await tools(mcp_client)).items() if t.annotations.read_only_hint}
-    assert read_only == {"pixelcade_get_status", "pixelcade_list_artwork", "pixelcade_list_pulse_effects"}
+    assert read_only == {
+        "pixelcade_get_status",
+        "pixelcade_list_artwork",
+        "pixelcade_list_event_effects",
+        "pixelcade_list_pulse_effects",
+    }
 
 
 async def test_schemas_constrain_arguments(mcp_client):
@@ -293,6 +300,146 @@ async def test_play_animation(mcp_client, fake):
     assert fake.last == "/animations/stream/0rain?l=2"
 
 
+# --- Overlays and game event effects ----------------------------------------------
+# ASSUMPTION PX-OVERLAY
+@pytest.mark.parametrize(
+    ("args", "sent"),
+    [
+        ({}, "/animation/overlay/mame/pacman?return"),  # the default: hand the marquee back
+        ({"return_after": 5}, "/animation/overlay/mame/pacman?return=5"),
+        ({"return_after": 60}, "/animation/overlay/mame/pacman?return=60"),
+        ({"return_after": "stay"}, "/animation/overlay/mame/pacman"),
+    ],
+)
+async def test_play_overlay_return_forms(mcp_client, fake, args, sent):
+    r = (await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="pacman", **args)).structured_content
+    assert fake.last == sent and r["sent"] == [f"GET {sent}"] and r["outcome"] == "done"
+    assert fake.overlays == [sent]
+
+
+async def test_play_overlay_leaves_the_marquee_and_the_remembered_game_alone(mcp_client, fake):
+    await call(mcp_client, "pixelcade_show_game_marquee", system="mame", rom="galaga")
+    shown, requests = fake.showing, len(fake.requests)
+    await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="pacman")
+    assert fake.showing == shown and fake.current_game == "mame%galaga"
+    assert fake.requests[requests:] == ["/animation/overlay/mame/pacman?return"]  # no /currentgame read
+
+
+async def test_play_overlay_encodes_names(mcp_client, fake):
+    fake.folders["snes"].append("Super Mario World (USA).gif")
+    await call(mcp_client, "pixelcade_play_overlay", system="snes", rom="Super Mario World (USA)")
+    assert fake.last == "/animation/overlay/snes/Super%20Mario%20World%20%28USA%29?return"
+
+
+async def test_play_overlay_game_event_effect(mcp_client, fake):
+    await call(mcp_client, "pixelcade_play_overlay", system="mameoutput", rom="generic_shot", return_after=3)
+    assert fake.last == "/animation/overlay/mameoutput/generic_shot?return=3"
+
+
+async def test_play_overlay_never_sends_lcd_options(mcp_client, fake):
+    await call(mcp_client, "pixelcade_play_overlay", system="mameoutput", rom="generic_shot")
+    assert not {"coalesce", "color", "lcd"} & set(fake.last.partition("?")[2].replace("=", "&").split("&"))
+
+
+@pytest.mark.parametrize("rom", ["../quit", "a/b", "..", "", "x\x07y"])
+async def test_play_overlay_refuses_paths(mcp_client, fake, rom):
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom=rom)
+    assert r.is_error and fake.requests == []
+
+
+@pytest.mark.parametrize("system", ["mame/../quit", "..", "a\\b"])
+async def test_play_overlay_refuses_bad_system(mcp_client, fake, system):
+    r = await call(mcp_client, "pixelcade_play_overlay", system=system, rom="pacman")
+    assert r.is_error and fake.requests == []
+
+
+@pytest.mark.parametrize("return_after", [0, 61, -1, "forever", 2.5])
+async def test_play_overlay_refuses_bad_return_after(mcp_client, fake, return_after):
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="pacman", return_after=return_after)
+    assert r.is_error and fake.requests == []
+
+
+async def test_play_overlay_return_after_schema(mcp_client):
+    schema = (await tools(mcp_client))["pixelcade_play_overlay"].input_schema["properties"]["return_after"]
+    options = schema["anyOf"]
+    assert {"type": "integer", "minimum": 1, "maximum": 60} in options and {
+        "const": "stay",
+        "type": "string",
+    } in options
+
+
+async def test_play_overlay_missing_gif_is_an_error_that_names_both_causes(mcp_client, fake):
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="nosuchgame")
+    assert r.is_error and "no GIF by that name" in text(r) and "too old" in text(r) and "kind='animated'" in text(r)
+
+
+async def test_play_overlay_missing_effect_points_at_the_effects_list(mcp_client, fake):
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mameoutput", rom="nosuch")
+    assert r.is_error and "8.0.26" in text(r) and "list_event_effects" in text(r)
+
+
+async def test_play_overlay_other_errors_pass_through(mcp_client, fake):
+    fake.routes["/animation/overlay/mame/pacman"] = (503, "Write in progress")
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="pacman")
+    assert r.is_error and "503" in text(r) and "Write in progress" in text(r)
+
+
+async def test_play_overlay_dry_run(dry_client, fake):
+    r = (
+        await call(dry_client, "pixelcade_play_overlay", system="mame", rom="pacman", return_after=4)
+    ).structured_content
+    assert (r["outcome"], r["sent"]) == ("dry_run", ["GET /animation/overlay/mame/pacman?return=4"])
+    assert fake.requests == []
+
+
+async def test_play_overlay_is_rate_limited(mcp_client, fake, monkeypatch):
+    monkeypatch.setattr(server, "marquee_bucket", limits.bucket((1.0, 0.001)))
+    assert not (await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="pacman")).is_error
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="pacman")
+    assert r.is_error and "play an overlay" in text(r)
+
+
+# ASSUMPTION PX-EFFECTS-LIST
+async def test_list_event_effects_defaults_to_led(mcp_client, fake):
+    r = (await call(mcp_client, "pixelcade_list_event_effects")).structured_content
+    assert fake.last == "/effects/list"
+    assert r["total"] == 4 and r["matches"] == 3 and not r["truncated"] and "note" not in r
+    assert [e["name"] for e in r["effects"]] == ["generic_shot", "racing_winner", "startup_coin1"]
+    assert r["effects"][0] == {"name": "generic_shot", "event": "shot fired", "led": True, "lcd": True}
+    assert all("play" not in e for e in r["effects"])  # pixelweb's play path is never passed on
+
+
+async def test_list_event_effects_led_only_false_adds_lcd_only(mcp_client, fake):
+    r = (await call(mcp_client, "pixelcade_list_event_effects", led_only=False)).structured_content
+    assert r["matches"] == 4 and "lcd_only_demo" in [e["name"] for e in r["effects"]]
+
+
+async def test_list_event_effects_contains_matches_name_or_event(mcp_client, fake):
+    r = (await call(mcp_client, "pixelcade_list_event_effects", contains="COIN")).structured_content
+    assert [e["name"] for e in r["effects"]] == ["startup_coin1"]
+    r = (await call(mcp_client, "pixelcade_list_event_effects", contains="race")).structured_content
+    assert [e["name"] for e in r["effects"]] == ["racing_winner"]
+
+
+async def test_list_event_effects_limit_and_empty_note(mcp_client, fake):
+    r = (await call(mcp_client, "pixelcade_list_event_effects", limit=1)).structured_content
+    assert (r["matches"], len(r["effects"]), r["truncated"]) == (3, 1, True)
+    r = (await call(mcp_client, "pixelcade_list_event_effects", contains="demo")).structured_content
+    assert r["effects"] == [] and "led_only=false" in r["note"] and "'demo'" in r["note"]
+
+
+async def test_list_event_effects_on_old_pixelweb_says_what_to_do(mcp_client, fake):
+    fake.routes["/effects/list"] = (404, "404 page not found")
+    r = await call(mcp_client, "pixelcade_list_event_effects")
+    assert r.is_error and "8.0.26" in text(r) and "play_overlay" in text(r) and "list_artwork" in text(r)
+
+
+async def test_list_event_effects_other_errors_pass_through(mcp_client, fake):
+    fake.routes["/effects/list"] = (500, "boom")
+    r = await call(mcp_client, "pixelcade_list_event_effects")
+    assert r.is_error and "500" in text(r)
+
+
 # --- Widgets -------------------------------------------------------------------
 async def test_themed_clock(mcp_client, fake):
     await call(mcp_client, "pixelcade_show_widget", widget="clock", clock_style="pacman", lock=True)
@@ -385,6 +532,7 @@ ACTIONS = {
     "pixelcade_show_default_marquee",
     "pixelcade_show_text",
     "pixelcade_play_animation",
+    "pixelcade_play_overlay",
     "pixelcade_show_widget",
     "pixelcade_stop_widgets",
     "pixelcade_blank_display",
@@ -397,7 +545,13 @@ ACTIONS = {
 
 async def test_every_action_returns_an_action_result(mcp_client):
     t = await tools(mcp_client)
-    assert ACTIONS | {"pixelcade_get_status", "pixelcade_list_artwork", "pixelcade_list_pulse_effects"} == set(t)
+    reads = {
+        "pixelcade_get_status",
+        "pixelcade_list_artwork",
+        "pixelcade_list_event_effects",
+        "pixelcade_list_pulse_effects",
+    }
+    assert ACTIONS | reads == set(t)
     for name in ACTIONS:
         assert set(t[name].output_schema["required"]) == {"pixelcade", "outcome", "detail", "sent", "warnings"}, name
 
@@ -431,6 +585,7 @@ async def test_dry_run_reads_but_sends_nothing(dry_client, fake):
         ("pixelcade_show_current_game", {}),
         ("pixelcade_clear_queue", {}),
         ("pixelcade_play_animation", {"name": "0rain"}),
+        ("pixelcade_play_overlay", {"system": "mame", "rom": "pacman"}),
         ("pixelcade_show_widget", {"widget": "clock"}),
         ("pixelcade_stop_widgets", {}),
         ("pixelcade_blank_display", {}),

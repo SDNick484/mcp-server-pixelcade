@@ -4,6 +4,7 @@
 
 ### Added
 
+- `pixelcade_play_overlay` plays a GIF once over the marquee through pixelweb's `/animation/overlay/<system>/<rom>` and, by default, sends `?return` so the marquee goes back to the current game by itself (`return_after` takes 1 to 60 seconds, or `"stay"`). With `system=mameoutput` it plays a game event effect. `pixelcade_list_event_effects` (read-only) lists the effects from `/effects/list`, LED-capable ones by default; it needs pixelweb 8.0.26 or newer and says so on a 404. New assumptions PX-OVERLAY and PX-EFFECTS-LIST, not yet seen on hardware (HARDWARE_VALIDATION.md step 2.8 and 2.9).
 - Continuous deployment with [ha-deploy](https://github.com/SDNick484/ha-deploy)'s release mode: `deploy/app.toml` (the manifest), `deploy/release/build.sh` (an unprivileged build of one release), and a CI `release` job (`deploy/release/rehearse.sh`) that runs a real adopt, deploy, and rollback in an Alpine container. `python -m pixelcade_mcp` now runs the command line.
 - CI `audit` job: pip-audit scans the runtime dependencies for known vulnerabilities on every push, PR, and weekly run.
 - `deploy/docker/Dockerfile` now runs `serve --http` as its default command (so `--version`, `doctor` and `call` work as one-off commands) and keeps `config.json` in a `/data` volume; added `.dockerignore`, `deploy/docker/smoke-test.sh`, and a CI `docker` job that builds the image and checks it serves.

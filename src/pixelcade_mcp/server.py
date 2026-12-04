@@ -36,6 +36,7 @@ from .client import (
     DEFAULT_MARQUEE_SINCE,
     Artwork,
     CurrentGame,
+    EventEffect,
     PixelcadeClient,
     PixelcadeError,
     Query,
@@ -43,6 +44,7 @@ from .client import (
     build_path,
     parse_artwork,
     parse_current_game,
+    parse_event_effects,
 )
 from .config import ClockStyle, SportsLeague, load_settings
 from .effects import EFFECTS, PATTERNS, EffectCategory
@@ -154,6 +156,9 @@ mcp = MCPServer(
         "a game replaces custom marquees and stops widgets.\n"
         "- Use pixelcade_show_current_game to restore the frontend's marquee or "
         "pixelcade_show_default_marquee for the fallback.\n"
+        # ASSUMPTION PX-OVERLAY
+        "- pixelcade_play_overlay plays a GIF once over the marquee and hands the marquee back by itself: "
+        "prefer it for a brief effect instead of replacing the marquee and restoring it.\n"
         "- While screensavers or locked widgets run (lock=True), call pixelcade_stop_widgets to release attract mode."
     ),
     lifespan=lifespan,
@@ -373,6 +378,71 @@ def pixelcade_list_pulse_effects(
         patterns=dict(PATTERNS),
         zones=sorted(cfg.ZONE_NAMES),
     )
+
+
+class EventEffectList(TypedDict):
+    total: int  # effects pixelweb lists
+    matches: int  # after the led_only and contains filters
+    effects: list[EventEffect]
+    truncated: bool
+    note: NotRequired[str]  # only when the filters matched nothing: what was searched and a next step
+
+
+@mcp.tool(title="List game event effects", annotations=READ_ONLY)
+@tier("read")
+async def pixelcade_list_event_effects(
+    contains: Annotated[
+        str | None,
+        Field(default=None, max_length=60, description="Case-insensitive substring of the name or event."),
+    ] = None,
+    led_only: Annotated[
+        bool, Field(description="Only effects whose GIF the LED marquee has (the default); false adds LCD-only ones.")
+    ] = True,
+    limit: Annotated[int, Field(ge=1, le=500, description="Maximum effects to return.")] = 200,
+) -> EventEffectList:
+    """<use_case>
+    List the game event effects (shot fired, coin inserted, race won, ...) this Pixelcade setup can play as overlays.
+    </use_case>
+
+    <important_notes>
+    - Play one with pixelcade_play_overlay(system='mameoutput', rom=<name>).
+    - Needs pixelweb 8.0.26 or newer; on an older one, play_overlay with a GIF from list_artwork still works.
+    - led_only (default) hides effects the LED marquee has no GIF for.
+    </important_notes>
+    """
+    # ASSUMPTION PX-EFFECTS-LIST: GET /effects/list, new in pixelweb 8.0.26 with the latest LED artwork.
+    try:
+        data = await client().get_json(["effects", "list"])
+    except PixelcadeError as exc:
+        if exc.status != 404:
+            raise
+        raise PixelcadeError(
+            "This pixelweb has no /effects/list, so it can't list game event effects: that needs pixelweb 8.0.26 "
+            "or newer (update Pixelcade on the arcade). play_overlay with a GIF named in "
+            "list_artwork (kind='animated') still works without it.",
+            status=404,
+        ) from exc
+    rows = parse_event_effects(data)
+    total = len(rows)
+    if led_only:
+        rows = [r for r in rows if r["led"]]
+    if contains:
+        needle = contains.strip().lower()
+        rows = sorted(
+            (r for r in rows if needle in r["name"].lower() or needle in (r["event"] or "").lower()),
+            key=lambda r: _rank(r["name"], needle),
+        )
+    result = EventEffectList(total=total, matches=len(rows), effects=rows[:limit], truncated=len(rows) > limit)
+    if not rows:
+        what = f"names or events containing {contains.strip()!r}" if contains else "effects"
+        result["note"] = (
+            f"Nothing matched {what}"
+            + (" among the effects with an LED GIF" if led_only else "")
+            + f" (pixelweb lists {total}). "
+            + ("Try another word, or " if contains else "")
+            + ("set led_only=false to include LCD-only effects." if led_only and total else "omit contains to browse.")
+        )
+    return result
 
 
 # --- The marquee -----------------------------------------------------------
@@ -725,6 +795,65 @@ async def pixelcade_play_animation(
     return await _send(["animations", "stream", n], query, f"Playing animation {n}")
 
 
+@mcp.tool(title="Play an overlay animation", annotations=ACT)
+@tier("everyday")
+async def pixelcade_play_overlay(
+    system: System,
+    rom: Rom,
+    return_after: Annotated[
+        Annotated[int, Field(ge=1, le=60)] | Literal["stay"] | None,
+        Field(
+            description="Omit: play the GIF once, then the marquee goes back to the current game by itself. "
+            "A number of seconds (1-60): go back after that long. 'stay': don't ask for the marquee back."
+        ),
+    ] = None,
+) -> ActionResult:
+    """<use_case>
+    Play a GIF once over the LED marquee, then hand the marquee back to the current game without a second call.
+    </use_case>
+
+    <important_notes>
+    - Needs a GIF: rom must have an animated version (list_artwork kind='animated'). PNGs are ignored.
+    - system='mameoutput' with an effect name from pixelcade_list_event_effects plays a game event effect
+      (needs pixelweb 8.0.26 or newer).
+    - Unlike show_game_marquee, it doesn't replace the marquee or skip the queue: a second overlay overlaps the first.
+    - LED only; LCD options (color, lcd, coalesce) are never sent.
+    </important_notes>
+    """
+    _throttle(marquee_bucket, "play an overlay")
+    s = _check(cfg.path_segment, system, "system", 60)
+    r = _check(cfg.path_segment, rom, "rom")
+    # ASSUMPTION PX-OVERLAY: ?return goes back to the current game once the GIF has played, ?return=N after
+    # N seconds. Not touched: server._Marquees (whether /currentgame moves for an overlay isn't known).
+    query: Query
+    if return_after is None:
+        query, then = [("return", None)], "then the marquee goes back to the current game"
+    elif return_after == "stay":
+        query, then = [], "and it is not asked to hand the marquee back"
+    else:
+        query, then = (
+            [("return", return_after)],
+            f"then the marquee goes back to the current game after {return_after}s",
+        )
+    try:
+        return await _send(["animation", "overlay", s, r], query, f"Playing the overlay {s}/{r}, {then}")
+    except PixelcadeError as exc:
+        if exc.status != 404:
+            raise
+        # A 404 is ambiguous (PX-OVERLAY): missing GIF, or a pixelweb without the endpoint. Say both.
+        hint = (
+            "game event effects need pixelweb 8.0.26 or newer and the latest LED artwork; "
+            "list_event_effects shows which this setup can play."
+            if s.lower() == "mameoutput"
+            else f"overlays play GIFs only, and list_artwork folder={s!r} kind='animated' shows which exist."
+        )
+        raise PixelcadeError(
+            f"pixelweb answered 404 for the overlay {s}/{r}: there may be no GIF by that name, or this pixelweb "
+            f"may be too old for overlays. Note that {hint}",
+            status=404,
+        ) from exc
+
+
 @mcp.tool(title="Show a widget", annotations=ACT_IDEMPOTENT)
 @tier("everyday")
 async def pixelcade_show_widget(
@@ -970,6 +1099,7 @@ trim_tools(mcp)
 # Shorthand aliases for backwards compatibility and tests
 get_status = pixelcade_get_status
 list_artwork = pixelcade_list_artwork
+list_event_effects = pixelcade_list_event_effects
 list_pulse_effects = pixelcade_list_pulse_effects
 show_game_marquee = pixelcade_show_game_marquee
 show_console_marquee = pixelcade_show_console_marquee
@@ -978,6 +1108,7 @@ clear_queue = pixelcade_clear_queue
 show_default_marquee = pixelcade_show_default_marquee
 show_text = pixelcade_show_text
 play_animation = pixelcade_play_animation
+play_overlay = pixelcade_play_overlay
 show_widget = pixelcade_show_widget
 stop_widgets = pixelcade_stop_widgets
 blank_display = pixelcade_blank_display
