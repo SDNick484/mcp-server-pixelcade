@@ -17,6 +17,7 @@ say pixelweb does, each behavior tagged with its assumption (assumptions.py):
     and ``/ledstrip/<z>/clear``, as is ``/ledstrip/clear`` for all zones (PX-ZONES)
   - ``/ledstrip/zone/<z>/stop`` (``all`` for every zone) is accepted and recorded in ``stopped``; what the
     LEDs show afterwards isn't modeled, because it isn't documented (PX-ZONE-STOP)
+  - ``/ledstrip/batch/simple?zones=a,b&effect=<e>`` needs both and is recorded, decoded, in ``batches`` (PX-BATCH)
   - ``/ledstrip/brightness/<n>`` changes what ``/ledstrip/getbrightness`` reports (PX-BRIGHTNESS);
     ``hang`` makes a path never answer, as getbrightness does with no strips connected
   - ``?nointerrupt`` locks the marquee until ``/attract/stop``: other display calls answer 200 but
@@ -46,7 +47,7 @@ import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
 INFO: dict[str, Any] = {
     "name": "Simulated Pixelcade",
@@ -144,6 +145,7 @@ class FakePixelweb:
         self.requests: list[str] = []
         self.cleared: list[str | None] = []  # zone of each clear (None: all zones), whichever form was sent
         self.stopped: list[str] = []  # zone of each effect stop ("all" for every zone)
+        self.batches: list[dict[str, str]] = []  # decoded query of each /ledstrip/batch/simple (PX-BATCH)
         self.posts: list[tuple[str, str]] = []  # (raw path, body) of each POST
         self.folders = {k: list(v) for k, v in FOLDERS.items()}
         self.effects = [dict(e) for e in EFFECTS]
@@ -226,6 +228,17 @@ class FakePixelweb:
             # does the fake (there is no LED state in it).
             with self._lock:
                 self.stopped.append(stopped)
+            return 200, "text/plain", ""
+        if path == "/ledstrip/batch/simple":
+            # ASSUMPTION PX-BATCH: zones= (comma-separated names or ids) and effect= are required. The reply
+            # is undocumented; the fake answers 200 with an empty body, like the other Pulse controls, and
+            # records the decoded query. It splits zones= after decoding, so %2C and a literal comma both work.
+            query = parse_qs(raw.partition("?")[2], keep_blank_values=True)
+            got = {k: v[0] for k, v in query.items()}
+            if not got.get("zones") or not got.get("effect"):
+                return 400, "text/plain", "zones and effect are required"
+            with self._lock:
+                self.batches.append(got)
             return 200, "text/plain", ""
         if path.startswith("/ledstrip/brightness/"):
             try:

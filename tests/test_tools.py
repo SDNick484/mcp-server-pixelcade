@@ -481,6 +481,110 @@ async def test_pulse_effect_with_spaces_in_the_name(mcp_client, fake):
     assert fake.last == "/ledstrip/zone/3/effect/atari2600_Haunted%20House%20%28USA%29"
 
 
+# ASSUMPTION PX-BATCH: two or more zones go to /ledstrip/batch/simple, one zone to the single-zone path.
+async def test_pulse_effect_batch_path_and_query(mcp_client, fake):
+    r = await call(
+        mcp_client,
+        "pixelcade_pulse_effect",
+        zone="Left_Strip",
+        also_zones=["right_strip", "07"],
+        effect="chase",
+        color="cyan",
+        speed=60,
+        loops=3,
+        intensity=100,
+        duration_s=30,
+        reverse=True,
+    )
+    assert not r.is_error
+    assert fake.last == (
+        "/ledstrip/batch/simple?zones=left_strip%2Cright_strip%2C7&effect=chase"
+        "&r=0&g=255&b=255&speed=60&intensity=100&loops=3&duration=30&reverse=true"
+    )
+    assert r.structured_content["sent"] == ["GET " + fake.last]
+    assert fake.batches[-1]["zones"] == "left_strip,right_strip,7" and fake.batches[-1]["effect"] == "chase"
+
+
+async def test_pulse_effect_batch_effect_is_a_query_value_with_the_same_validation(mcp_client, fake):
+    await call(mcp_client, "pixelcade_pulse_effect", zone="0", also_zones=["1"], effect="atari2600_Haunted House (USA)")
+    assert fake.last == "/ledstrip/batch/simple?zones=0%2C1&effect=atari2600_Haunted%20House%20%28USA%29"
+    assert fake.batches[-1]["effect"] == "atari2600_Haunted House (USA)"
+    for bad in ("../quit", "a&zones=9", "x/y", "", "a" * 81):
+        for extra in (None, ["1"]):
+            r = await call(mcp_client, "pixelcade_pulse_effect", zone="0", also_zones=extra, effect=bad)
+            assert r.is_error, (bad, extra)
+    assert len(fake.requests) == 1
+
+
+async def test_pulse_effect_one_zone_is_unchanged_on_the_wire(mcp_client, fake):
+    await call(mcp_client, "pixelcade_pulse_effect", zone="left_strip", also_zones=[], effect="rainbow", speed=100)
+    await call(mcp_client, "pixelcade_pulse_effect", zone="left_strip", also_zones=None, effect="rainbow")
+    assert fake.requests == [
+        "/ledstrip/zone/left_strip/effect/rainbow?speed=100",
+        "/ledstrip/zone/left_strip/effect/rainbow",
+    ]
+    assert fake.batches == []
+
+
+async def test_pulse_effect_batch_respects_the_brightness_cap(mcp_client, fake):
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone="0", also_zones=["1"], effect="rainbow", intensity=129)
+    assert r.is_error and "limit of 128" in text(r) and fake.requests == []
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone="0", also_zones=["1"], effect="rainbow", intensity=128)
+    assert not r.is_error and fake.last.endswith("&intensity=128")
+
+
+async def test_pulse_effect_batch_refuses_color2(mcp_client, fake):
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone="0", also_zones=["1"], effect="chase", color2="red")
+    assert r.is_error and "color2 only works on one zone" in text(r) and fake.requests == []
+    # One zone still takes it.
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone="0", effect="chase", color2="red")
+    assert not r.is_error and fake.last == "/ledstrip/zone/0/effect/chase?r2=255&g2=0&b2=0"
+
+
+@pytest.mark.parametrize(
+    ("zone", "also"),
+    [
+        ("left_strip", ["left_strip"]),
+        ("left_strip", ["Right_Strip", " LEFT_STRIP "]),
+        ("3", ["03"]),
+        ("0", ["1", "2", "1"]),
+    ],
+)
+async def test_pulse_effect_batch_refuses_duplicates(mcp_client, fake, zone, also):
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone=zone, also_zones=also, effect="fire")
+    assert r.is_error and "more than once" in text(r) and fake.requests == []
+
+
+@pytest.mark.parametrize("also", [["top"], ["36"], ["all"], ["../quit"], [""], ["left_strip,right_strip"], ["1", "99"]])
+async def test_pulse_effect_batch_refuses_bad_zones(mcp_client, fake, also):
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone="0", also_zones=also, effect="fire")
+    assert r.is_error and fake.requests == []
+
+
+async def test_pulse_effect_batch_is_bounded(mcp_client, fake):
+    six = [str(i) for i in range(server.MAX_BATCH_ZONES)]
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone=six[0], also_zones=six[1:], effect="fire")
+    assert not r.is_error and fake.batches[-1]["zones"] == ",".join(six)
+    r = await call(mcp_client, "pixelcade_pulse_effect", zone="0", also_zones=[*six[1:], "9"], effect="fire")
+    assert r.is_error and len(fake.batches) == 1
+    props = (await tools(mcp_client))["pixelcade_pulse_effect"].input_schema["properties"]
+    assert "zone" in (await tools(mcp_client))["pixelcade_pulse_effect"].input_schema["required"]
+    assert props["also_zones"]["maxItems"] == server.MAX_BATCH_ZONES - 1
+
+
+async def test_pulse_effect_batch_costs_one_rate_limit_token(mcp_client, sim_clock, fake):
+    for _ in range(int(limits.PULSE[0])):
+        assert not (await call(mcp_client, "pulse_effect", zone="0", also_zones=["1", "2"], effect="fire")).is_error
+    r = await call(mcp_client, "pulse_effect", zone="0", also_zones=["1"], effect="fire")
+    assert r.is_error and "run a Pulse effect" in text(r)
+
+
+async def test_pulse_effect_batch_dry_run(dry_client, fake):
+    r = (await call(dry_client, "pixelcade_pulse_effect", zone="0", also_zones=["1"], effect="fire")).structured_content
+    assert r["outcome"] == "dry_run" and r["sent"] == ["GET /ledstrip/batch/simple?zones=0%2C1&effect=fire"]
+    assert fake.batches == [] and "/ledstrip/batch/simple" not in " ".join(fake.requests)
+
+
 async def test_brightness_cap(mcp_client, fake):
     r = await call(mcp_client, "pixelcade_set_pulse_brightness", level=200)
     assert r.is_error and "limit of 128" in text(r) and "PIXELCADE_PULSE_MAX_BRIGHTNESS" in text(r)

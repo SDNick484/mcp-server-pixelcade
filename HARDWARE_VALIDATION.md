@@ -151,7 +151,7 @@ Confirms PX-FRONTEND.
 
 ## 6. Pulse (once the strips are installed)
 
-Confirms PX-ZONES, PX-ZONE-STOP, PX-BRIGHTNESS, PX-POWER. Do this only with the strips on their own 5 V supply and a
+Confirms PX-ZONES, PX-ZONE-STOP, PX-BATCH, PX-BRIGHTNESS, PX-POWER. Do this only with the strips on their own 5 V supply and a
 common ground to the V2 board, unless the total is well under 90 LEDs and brightness is reduced (PX-POWER).
 
 1. `doctor`: the `pulse` line shows the LED count and brightness. **Record** whether it warns about the LED
@@ -171,6 +171,17 @@ common ground to the V2 board, unless the total is well under 90 LEDs and bright
    config.json), and check the board's temperature behavior over a few minutes of full white. Pixelcade
    documents brightness dropping to 50% at 55 C and 25% at 60 C, and all effects stopping at 65 C; `/info`
    has no temperature field, so **record** what you see on the strips (PX-POWER).
+6. One effect on several zones. `call pulse_effect zone=left_strip also_zones=right_strip effect=rainbow
+   speed=100` sends `/ledstrip/batch/simple?zones=left_strip%2Cright_strip&effect=rainbow&speed=100`.
+   **Record** whether both strips start, and whether they are in step (the point of the endpoint; run the
+   two-call version beside it to compare). The reference shows literal commas, so also try
+   `curl -s "http://$PIXELCADE_URL:8080/ledstrip/batch/simple?zones=left_strip,right_strip&effect=rainbow"`
+   and **record** whether the %2C form behaved the same, and what pixelweb answers (status and body are
+   undocumented). Then `call pulse_effect zone=left_strip also_zones=right_strip effect=chase color=cyan
+   speed=60 loops=3 reverse=true intensity=100`: **record** whether every parameter took effect on both
+   strips. `intensity=200` is refused with the cap message, `color2=red` is refused with more than one zone,
+   and a repeated zone is refused (PX-BATCH). Pass `zone=left_strip also_zones=7` if the board has a strip
+   at id 7 and **record** whether pixelweb accepts a name and an id in one list.
 
 ## 7. Dry run
 

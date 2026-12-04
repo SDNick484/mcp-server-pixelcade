@@ -970,6 +970,11 @@ Zone = Annotated[
 ]
 
 
+# Zones one pulse_effect call may name (zone plus also_zones). 36 exist; a handful covers "both sides" and
+# keeps one tool call from lighting the whole cabinet.
+MAX_BATCH_ZONES = 6
+
+
 # ASSUMPTION PX-POWER: why there's a cap at all (and thermal protection can't be read back, so it stays a margin).
 def _within_cap(value: int, what: str) -> None:
     cap = client().settings.pulse_max_brightness
@@ -997,20 +1002,39 @@ async def pixelcade_pulse_effect(
     loops: Annotated[int | None, Field(default=None, ge=0, le=100, description="0 repeats forever.")] = None,
     duration_s: Annotated[int | None, Field(default=None, ge=1, le=3600, description="Stop after this long.")] = None,
     reverse: bool = False,
+    also_zones: Annotated[
+        list[Zone] | None,
+        Field(
+            default=None,
+            max_length=MAX_BATCH_ZONES - 1,
+            description="More zones to run the same effect on, started together in one request "
+            f"(at most {MAX_BATCH_ZONES} zones in all, counting zone). No color2 with more than one zone.",
+        ),
+    ] = None,
 ) -> ActionResult:
     """<use_case>
-    Run a dynamic lighting effect on a designated Pixelcade Pulse zone (strips, speaker rings, matrices).
+    Run a dynamic lighting effect on a designated Pixelcade Pulse zone (strips, speaker rings, matrices),
+    or on several zones at once so they start in step (zone plus also_zones).
     </use_case>
 
     <important_notes>
-    - Rate limited to protect power supply and thermal dissipation.
-    - Intensity is capped by the server's pulse_max_brightness setting.
+    - Rate limited to protect power supply and thermal dissipation; several zones in one call cost one token.
+    - Intensity is capped by the server's pulse_max_brightness setting, in every zone.
     - Discover valid effect names with pixelcade_list_pulse_effects.
+    - color2 only works on a single zone; the combined (multi-zone) request has no secondary color.
     </important_notes>
     """
     _throttle(pulse_bucket, "run a Pulse effect")
-    z = _check(cfg.zone_id, zone)
+    zones = [_check(cfg.zone_id, z) for z in [zone, *(also_zones or [])]]
+    if len(set(zones)) != len(zones):
+        dupes = sorted({z for z in zones if zones.count(z) > 1})
+        raise PixelcadeError(f"Zone listed more than once: {', '.join(dupes)}. Name each zone once.")
     e = _check(cfg.effect_name, effect)
+    if len(zones) > 1 and color2:
+        raise PixelcadeError(
+            "color2 only works on one zone at a time: pixelweb's combined request documents no secondary color. "
+            "Drop color2, or call this tool once per zone."
+        )
     query: list[tuple[str, str | int | None]] = []
     for prefix, value in (("", color), ("2", color2)):
         if value:
@@ -1027,7 +1051,13 @@ async def pixelcade_pulse_effect(
         query.append(("duration", duration_s))
     if reverse:
         query.append(("reverse", "true"))
-    return await _send(["ledstrip", "zone", z, "effect", e], query, f"Running {e} on {z}")
+    if len(zones) == 1:
+        return await _send(["ledstrip", "zone", zones[0], "effect", e], query, f"Running {e} on {zones[0]}")
+    # ASSUMPTION PX-BATCH: one request starts the effect on every listed zone. zones= and effect= are query
+    # values here (the single-zone form has them in the path); both were validated above, and build_path
+    # percent-encodes the joined list the way it does the stocks tickers, commas included.
+    batch: list[tuple[str, str | int | None]] = [("zones", ",".join(zones)), ("effect", e), *query]
+    return await _send(["ledstrip", "batch", "simple"], batch, f"Running {e} on {', '.join(zones)}")
 
 
 @mcp.tool(title="Fill a Pulse zone with a color", annotations=ACT_IDEMPOTENT)

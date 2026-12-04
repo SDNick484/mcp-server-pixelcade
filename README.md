@@ -226,7 +226,7 @@ All tools use the `pixelcade_` prefix to eliminate namespace collisions with sib
 | `pixelcade_show_widget`          | Clock (19 arcade themes), weather, stocks, sports scores, or the attract-mode playlist          |
 | `pixelcade_stop_widgets`         | Stop widgets/attract mode and return to arcade mode                                            |
 | `pixelcade_blank_display`        | Black screen                                                                                   |
-| `pixelcade_pulse_effect`         | Run an effect on a Pulse zone (`rainbow`, `fire`, `mame_pacman`, …) with colors, speed, loops   |
+| `pixelcade_pulse_effect`         | Run an effect on a Pulse zone (`rainbow`, `fire`, `mame_pacman`, …) with colors, speed, loops; `also_zones` runs it on up to 6 zones in one request (`/ledstrip/batch/simple`) |
 | `pixelcade_pulse_fill`           | Solid color on a zone                                                                          |
 | `pixelcade_pulse_clear`          | Turn off one zone (`/ledstrip/zone/<z>/clear`), or all LEDs                                    |
 | `pixelcade_pulse_stop`           | End an effect in one zone (`/ledstrip/zone/<z>/stop`) or all, without turning it off           |
@@ -337,6 +337,7 @@ guess. Hardware results so far are from pixelweb 8.0.17 on a V2 board (2026-10-2
 | `PX-DEFAULT-MARQUEE` | low | hardware-verified |
 | `PX-ZONES` | medium | simulator-only |
 | `PX-ZONE-STOP` | medium | simulator-only |
+| `PX-BATCH` | medium | simulator-only |
 | `PX-BRIGHTNESS` | medium | simulator-only |
 | `PX-POWER` | high | simulator-only |
 

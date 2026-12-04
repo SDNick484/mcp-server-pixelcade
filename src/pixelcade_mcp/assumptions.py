@@ -240,6 +240,25 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "HARDWARE_VALIDATION.md step 6 records what the LEDs show afterwards.",
     ),
     Assumption(
+        "PX-BATCH",
+        "GET /ledstrip/batch/simple?zones=<z>,<z>&effect=<e>[&r=&g=&b=&speed=&loops=&reverse=true&intensity="
+        "&duration=] starts one effect on several zones in one request: zones is a comma-separated list of "
+        "zone names or ids, effect is a query value (not a path segment), and the parameters are the single-zone "
+        "ones without r2/g2/b2 (the secondary color is documented for the single-zone endpoint only). The server "
+        "sends it for two or more zones and the single-zone path for one. It encodes the list's commas as %2C, "
+        "as it does for the stocks tickers.",
+        f'{DOCS} (Pulse API, read 2026-12-03: /ledstrip/batch/simple, zones "Comma-separated list of zone '
+        'names or IDs (required)")',
+        "medium",
+        note="Not seen on hardware (no strips connected yet). The reference shows literal commas in zones=; "
+        "%2C is the same character once decoded, but whether pixelweb decodes the query before splitting is "
+        "unknown, so HARDWARE_VALIDATION.md step 6 tries both. Defaults and the reply are undocumented. "
+        "Whether the strips start in step is the point of the endpoint, and unproven. Duplicate zones are "
+        "refused by the server, because what pixelweb does with them is unknown; so are zones that name the "
+        "same strip twice by name and by number, which the server can't detect. The fuller /ledstrip/batch "
+        "form (zone~effect~r~g~b~speed~loops~reverse joined with @) is not used.",
+    ),
+    Assumption(
         "PX-BRIGHTNESS",
         "/ledstrip/brightness/<0-255> sets the strips' brightness and /ledstrip/getbrightness reads it back "
         "from the board.",
