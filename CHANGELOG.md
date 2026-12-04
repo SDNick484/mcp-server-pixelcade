@@ -4,6 +4,7 @@
 
 ### Added
 
+- Continuous deployment with [ha-deploy](https://github.com/SDNick484/ha-deploy)'s release mode: `deploy/app.toml` (the manifest), `deploy/release/build.sh` (an unprivileged build of one release), and a CI `release` job (`deploy/release/rehearse.sh`) that runs a real adopt, deploy, and rollback in an Alpine container. `python -m pixelcade_mcp` now runs the command line.
 - CI `audit` job: pip-audit scans the runtime dependencies for known vulnerabilities on every push, PR, and weekly run.
 - `deploy/docker/Dockerfile` now runs `serve --http` as its default command (so `--version`, `doctor` and `call` work as one-off commands) and keeps `config.json` in a `/data` volume; added `.dockerignore`, `deploy/docker/smoke-test.sh`, and a CI `docker` job that builds the image and checks it serves.
 - `pixelcade_list_artwork` adds a `note` when `contains` or `kind` matches nothing: what was searched, the closest names, and a next step.
@@ -13,6 +14,7 @@
 
 ### Changed
 
+- The Alpine service and the command on `PATH` start the server with `python -m pixelcade_mcp` from the venv beside `run.sh`, and use `/opt/mcp-server-pixelcade/current` when it exists (release mode). A plain `install.sh` install behaves as before.
 - A Cloudflare Access service token now gets 403 unless its client ID is in `MCP_ALLOWED_SERVICE_TOKENS`. An admitted token (an automated caller) may only call the tiers in `MCP_AUTOMATION_TIERS` (default `read,power-off`).
 - `remote.py` and its tests synced from mcp-server-shared f4719e3 (also `ratelimit.py` and its tests).
 

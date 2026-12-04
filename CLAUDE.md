@@ -34,6 +34,12 @@ reasoning behind non-obvious changes instead of only making them.
   file); `smoke-test.sh` runs in CI. Keep it in step with mcp-server-batocera's, whose `setup-arcade.sh`
   installs both and enables both services. Access settings go in the env file, never
   `--insecure-no-auth` in the service.
+- `deploy/app.toml`, `deploy/release/`: continuous deployment through ha-deploy's release mode (its
+  `docs/contract.md` is the format). `build.sh` builds one release unprivileged into `$HADEPLOY_OUT`
+  (a `--copies` venv and `run.sh`); `rehearse.sh` (the CI `release` job) runs a real adopt, deploy, and
+  rollback. The init script and the command on `PATH` use `/opt/mcp-server-pixelcade/current` when it
+  exists. A release is built in one place and run from another, so nothing may start the server through
+  `venv/bin/mcp-server-pixelcade`: use `python -m pixelcade_mcp`.
 - `tests/`: `conftest.py` (a `FakePixelweb` per test; `MockPixelweb` on `httpx.MockTransport` only for
   failures a socket can't produce, like DNS errors), `test_config`, `test_client`, `test_tools` (in-process
   MCP `Client`, dry run, faults), `test_cli`, `test_assumptions`, `test_logsafe`, `test_stdio`, `test_remote`
