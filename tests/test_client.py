@@ -13,6 +13,7 @@ from pixelcade_mcp.client import (
     build_path,
     parse_artwork,
     parse_current_game,
+    parse_event_effects,
     parse_version,
 )
 
@@ -93,6 +94,32 @@ def test_parse_artwork_merges_stills_animations_and_variants():
 @pytest.mark.parametrize("data", [None, "null", {"error": "x"}, [1, "x", {"nope": 1}]])
 def test_parse_artwork_tolerates_odd_answers(data):
     assert parse_artwork(data) == []
+
+
+def test_parse_event_effects_keeps_names_and_flags_and_drops_play_paths():
+    # ASSUMPTION PX-EFFECTS-LIST
+    data = {
+        "count": 3,
+        "lcdListed": True,
+        "effects": [
+            {"name": "startup_coin1", "led": True, "lcd": False, "event": " coin inserted ", "play": "/x"},
+            {"name": "generic_shot", "led": True, "lcd": True, "event": "shot fired", "play": "/animation/overlay/x"},
+            {"name": "bare"},
+            {"led": True},
+            "junk",
+        ],
+    }
+    rows = parse_event_effects(data)
+    assert rows == [
+        {"name": "bare", "event": None, "led": False, "lcd": False},
+        {"name": "generic_shot", "event": "shot fired", "led": True, "lcd": True},
+        {"name": "startup_coin1", "event": "coin inserted", "led": True, "lcd": False},
+    ]
+
+
+@pytest.mark.parametrize("data", [None, [], {"effects": "x"}, {"effects": None}, {}])
+def test_parse_event_effects_tolerates_odd_answers(data):
+    assert parse_event_effects(data) == []
 
 
 # --- Errors ------------------------------------------------------------------

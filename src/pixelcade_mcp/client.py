@@ -152,6 +152,13 @@ class Artwork(TypedDict):
     animated: bool  # a GIF exists
 
 
+class EventEffect(TypedDict):
+    name: str  # what play_overlay takes as rom, with system="mameoutput"
+    event: str | None  # pixelweb's words for what triggers it, e.g. "shot fired"
+    led: bool  # the LED marquee has the GIF
+    lcd: bool
+
+
 STILL_EXTS = {"png", "jpg", "jpeg", "bmp"}
 ANIMATED_EXTS = {"gif"}
 _VARIANT = re.compile(r"_\d+$")
@@ -181,6 +188,28 @@ def parse_artwork(data: Any) -> list[Artwork]:
         row["still"] = row["still"] or ext in STILL_EXTS
         row["animated"] = row["animated"] or ext in ANIMATED_EXTS
     return sorted(rows.values(), key=lambda r: r["name"].lower())
+
+
+# ASSUMPTION PX-EFFECTS-LIST: {"count": N, "lcdListed": bool, "effects": [{name, led, lcd, event, play}]}.
+def parse_event_effects(data: Any) -> list[EventEffect]:
+    """/effects/list -> one row per effect, sorted by name. Each entry's ``play`` path is dropped on
+    purpose: play_overlay builds its own path from validated segments, so nothing pixelweb says becomes a URL."""
+    entries = data.get("effects") if isinstance(data, dict) else None
+    rows = []
+    for e in entries if isinstance(entries, list) else []:
+        name = e.get("name") if isinstance(e, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            continue
+        event = e.get("event")
+        rows.append(
+            EventEffect(
+                name=name.strip(),
+                event=event.strip() if isinstance(event, str) and event.strip() else None,
+                led=e.get("led") is True,
+                lcd=e.get("lcd") is True,
+            )
+        )
+    return sorted(rows, key=lambda r: r["name"].lower())
 
 
 def _str(info: dict[str, Any], key: str) -> str | None:

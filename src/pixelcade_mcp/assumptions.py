@@ -178,6 +178,32 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "whether queued (l=N) calls wait for the lock, and whether Pulse calls are locked too.",
     ),
     Assumption(
+        "PX-OVERLAY",
+        "GET /animation/overlay/<console>/<rom> plays <rom>'s GIF once over the marquee (LED only; a PNG is "
+        "ignored; it bypasses the queue, a second overlay overlaps the first, and loop parameters don't apply). "
+        "Bare ?return hands the marquee back to the current game when the GIF has finished; ?return=<seconds> "
+        "after that long; neither leaves it to pixelweb. /animation/overlay/mameoutput/<effect> plays a game "
+        "event effect (pixelweb 8.0.26+ with the latest LED artwork). Errors are documented for a missing GIF and "
+        "for 'Write in progress'.",
+        f"{DOCS} (overlay animations, read 2026-12-03)",
+        "medium",
+        note="Documented only, and no version is given for the first form. Unknown: the response body; the "
+        "status and body of the documented errors (PX-REPLIES says missing artwork answers 200 and empty, so "
+        "the fake answers 404 and the server treats any non-2xx as an error, with a 404 hint covering both a "
+        "missing GIF and an old pixelweb); what 'stay' leaves on the marquee; whether the attract lock "
+        "(PX-ATTRACT-LOCK) or the queue holds an overlay back; whether /currentgame moves.",
+    ),
+    Assumption(
+        "PX-EFFECTS-LIST",
+        'GET /effects/list returns {"count": N, "lcdListed": bool, "effects": [{"name", "led", "lcd", "event", '
+        '"play"}]}: every mameoutput effect this setup can play, led being true when the LED has the GIF. Needs '
+        "pixelweb 8.0.26 or newer, so an older one answers 404.",
+        f"{DOCS} (effects list, read 2026-12-03)",
+        "medium",
+        note="Documented only, with one example row. The 'play' path is never used: paths are built in "
+        "server.py. The 404 for an older pixelweb is inferred from PX-REPLIES.",
+    ),
+    Assumption(
         "PX-DEFAULT-MARQUEE",
         "pixelweb 8.0.14 and later have GET /defaultmarquee, which shows the default marquee "
         "(console/default-marquee.png) on the LED and LCD when called with no parameters; older versions answer 404.",

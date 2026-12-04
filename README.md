@@ -214,6 +214,7 @@ All tools use the `pixelcade_` prefix to eliminate namespace collisions with sib
 | -------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `pixelcade_get_status`           | Reachability, hardware/firmware/software versions, the frontend's selected game, Pulse state   |
 | `pixelcade_list_artwork`         | The marquees in one folder (a system, `console`, `animations`, `user`): names, still/animated |
+| `pixelcade_list_event_effects`   | The game event effects (shot fired, coin inserted, ...) this setup can play as overlays (needs pixelweb 8.0.26+) |
 | `pixelcade_list_pulse_effects`   | Pulse effect names by category, per-game/per-system name patterns, and zone names              |
 | `pixelcade_show_game_marquee`    | A game's marquee by system + ROM name; still/animated choice, optional queueing and fallback text |
 | `pixelcade_show_console_marquee` | A system marquee, e.g. `snes`                                                                   |
@@ -221,6 +222,7 @@ All tools use the `pixelcade_` prefix to eliminate namespace collisions with sib
 | `pixelcade_show_default_marquee` | Pixelcade's default marquee (needs pixelweb 8.0.14+)                                            |
 | `pixelcade_show_text`            | Scrolling or fixed text: color, speed, loops, 1/2/4 lines, blink, left-justify                  |
 | `pixelcade_play_animation`       | One of Pixelcade's built-in animations                                                         |
+| `pixelcade_play_overlay`         | A GIF played once over the marquee, which then goes back to the current game by itself (or after N seconds) |
 | `pixelcade_show_widget`          | Clock (19 arcade themes), weather, stocks, sports scores, or the attract-mode playlist          |
 | `pixelcade_stop_widgets`         | Stop widgets/attract mode and return to arcade mode                                            |
 | `pixelcade_blank_display`        | Black screen                                                                                   |
@@ -230,7 +232,8 @@ All tools use the `pixelcade_` prefix to eliminate namespace collisions with sib
 | `pixelcade_set_pulse_brightness` | Overall Pulse brightness, up to the server's cap                                               |
 
 **Costly tools.** None is costly; no tool asks for confirmation. Every tool still has an authorization
-tier: three are `read` (`pixelcade_get_status`, `pixelcade_list_artwork`, `pixelcade_list_pulse_effects`),
+tier: four are `read` (`pixelcade_get_status`, `pixelcade_list_artwork`, `pixelcade_list_event_effects`,
+`pixelcade_list_pulse_effects`),
 two are `power-off` (`pixelcade_blank_display`, `pixelcade_pulse_clear`) and the rest are `everyday`. A
 person may call all of them; an automated caller (a Cloudflare Access service token) gets `read` and
 `power-off` unless `MCP_AUTOMATION_TIERS` says otherwise ([Service and Cloudflare](#service-and-cloudflare)).
@@ -242,6 +245,13 @@ can't show it; this server has nothing a display change can't undo, and the endp
 scroll to a system or game, and every game launch calls `/attract/stop`. So whatever the model shows
 lasts until the next frontend event. `show_current_game` restores the frontend's marquee, and
 `show_default_marquee` shows the default one.
+
+**Overlays.** `play_overlay` is the tool for showing something briefly: pixelweb plays the GIF once over
+the marquee and, with `?return` (the default here), hands the marquee back to the current game itself, so
+there is nothing to remember and restore (PX-OVERLAY). `return_after` sets seconds instead (1 to 60), or
+`"stay"` sends no `return`. It needs a GIF: `list_artwork kind=animated` shows which exist, and
+`system=mameoutput` with a name from `list_event_effects` plays a game event effect (pixelweb 8.0.26+,
+PX-EFFECTS-LIST). The LCD options (`color`, `lcd`, `coalesce`) are never sent.
 
 **Locks.** `show_widget(lock=true)` sends `?nointerrupt`, which Pixelcade documents as preventing
 interruption by *other API calls*, this server's included, until `stop_widgets` or a game launch.
@@ -321,6 +331,8 @@ guess. Hardware results so far are from pixelweb 8.0.17 on a V2 board (2026-10-2
 | `PX-FRONTEND` | high | hardware-verified |
 | `PX-WIDGETS` | medium | hardware-verified |
 | `PX-ATTRACT-LOCK` | medium | hardware-verified |
+| `PX-OVERLAY` | medium | simulator-only |
+| `PX-EFFECTS-LIST` | medium | simulator-only |
 | `PX-DEFAULT-MARQUEE` | low | hardware-verified |
 | `PX-ZONES` | medium | simulator-only |
 | `PX-BRIGHTNESS` | medium | simulator-only |

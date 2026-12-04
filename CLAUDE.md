@@ -93,6 +93,10 @@ From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/
 - `?nointerrupt` locks the marquee against *all* other API calls until `/attract/stop`. Pixelcade's
   screensaver-start hook calls `/attract?nointerrupt`, so during the cabinet's screensaver our calls answer
   OK but change nothing; `stop_widgets` releases it (PX-ATTRACT-LOCK).
+- `/animation/overlay/{system}/{rom}` (GIF only) plays once over the marquee; `?return` (what `play_overlay`
+  sends by default) or `?return=N` hands it back to the current game by itself, so `_Marquees` isn't
+  involved. `system=mameoutput` plays a game event effect, and `/effects/list` lists them (pixelweb 8.0.26+).
+  Documented only: PX-OVERLAY, PX-EFFECTS-LIST. The error replies are unknown.
 - `/defaultmarquee` exists from pixelweb 8.0.14 (release notes only, PX-DEFAULT-MARQUEE). Pixelweb 8.x is
   otherwise Sidekick work; the API we use is unchanged.
 
