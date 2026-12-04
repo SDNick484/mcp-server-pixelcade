@@ -35,6 +35,7 @@ ALL_TOOLS = {
     "pixelcade_pulse_effect",
     "pixelcade_pulse_fill",
     "pixelcade_pulse_clear",
+    "pixelcade_pulse_stop",
     "pixelcade_set_pulse_brightness",
 }
 
@@ -507,6 +508,49 @@ async def test_pulse_clear_by_zone_number(mcp_client, fake):
     assert fake.requests == ["/ledstrip/zone/7/clear"]
 
 
+async def test_pulse_stop_one_zone_and_all_zones(mcp_client, fake):
+    # ASSUMPTION PX-ZONE-STOP: /ledstrip/zone/<z>/stop, and the server's own "all" when no zone is given.
+    r = (await call(mcp_client, "pixelcade_pulse_stop", zone="Left_Strip")).structured_content
+    assert r["outcome"] == "done" and r["sent"] == ["GET /ledstrip/zone/left_strip/stop"]
+    await call(mcp_client, "pixelcade_pulse_stop", zone="07")
+    r = (await call(mcp_client, "pixelcade_pulse_stop")).structured_content
+    assert r["sent"] == ["GET /ledstrip/zone/all/stop"] and r["detail"] == "Stopped effects on all zones"
+    assert fake.requests == [
+        "/ledstrip/zone/left_strip/stop",
+        "/ledstrip/zone/7/stop",
+        "/ledstrip/zone/all/stop",
+    ]
+    assert fake.stopped == ["left_strip", "7", "all"]
+    assert fake.cleared == []  # a stop is not a clear: it never turns the zone off
+
+
+@pytest.mark.parametrize("zone", ["all", "ALL", " all ", "99", "../quit", "left_strip/../all", "top", ""])
+async def test_pulse_stop_refuses_what_is_not_a_zone(mcp_client, fake, zone):
+    # "all" is the server's constant for no zone; it is never accepted as a caller's value.
+    r = await call(mcp_client, "pixelcade_pulse_stop", zone=zone)
+    assert r.is_error and fake.requests == []
+
+
+async def test_pulse_stop_and_clear_point_at_each_other(mcp_client):
+    t = await tools(mcp_client)
+    assert "pixelcade_pulse_clear" in t["pixelcade_pulse_stop"].description
+    assert "pixelcade_pulse_stop" in t["pixelcade_pulse_clear"].description
+
+
+def test_pulse_stop_has_clears_tier():
+    from pixelcade_mcp.remote import TIER_ATTR  # noqa: PLC0415
+
+    stop, clear = (getattr(f, TIER_ATTR) for f in (server.pixelcade_pulse_stop, server.pixelcade_pulse_clear))
+    assert stop == clear and stop.resolve({}) == "power-off"
+
+
+async def test_pulse_stop_shares_the_pulse_rate_limit(mcp_client, sim_clock, fake):
+    for _ in range(int(limits.PULSE[0])):
+        assert not (await call(mcp_client, "pulse_stop")).is_error
+    r = await call(mcp_client, "pulse_stop")
+    assert r.is_error and "stop a Pulse effect" in text(r)
+
+
 @pytest.mark.parametrize("zone", ["99", "../quit", "top"])
 async def test_pulse_refuses_unknown_zones(mcp_client, fake, zone):
     r = await call(mcp_client, "pixelcade_pulse_fill", zone=zone, color="red")
@@ -539,6 +583,7 @@ ACTIONS = {
     "pixelcade_pulse_effect",
     "pixelcade_pulse_fill",
     "pixelcade_pulse_clear",
+    "pixelcade_pulse_stop",
     "pixelcade_set_pulse_brightness",
 }
 
@@ -593,6 +638,8 @@ async def test_dry_run_reads_but_sends_nothing(dry_client, fake):
         ("pixelcade_pulse_effect", {"zone": "left_strip", "effect": "fire"}),
         ("pixelcade_pulse_fill", {"zone": "0", "color": "red"}),
         ("pixelcade_pulse_clear", {}),
+        ("pixelcade_pulse_stop", {}),
+        ("pixelcade_pulse_stop", {"zone": "left_strip"}),
         ("pixelcade_set_pulse_brightness", {"level": 10}),
     ]:  # fmt: skip
         assert (await call(dry_client, tool, **args)).structured_content["outcome"] == "dry_run", tool

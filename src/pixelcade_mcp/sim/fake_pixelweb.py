@@ -15,6 +15,8 @@ say pixelweb does, each behavior tagged with its assumption (assumptions.py):
     paths 404 "404 page not found", as on 8.0.17 (PX-REPLIES)
   - both documented zone clears are accepted and recorded in ``cleared``: ``/ledstrip/zone/<z>/clear``
     and ``/ledstrip/<z>/clear``, as is ``/ledstrip/clear`` for all zones (PX-ZONES)
+  - ``/ledstrip/zone/<z>/stop`` (``all`` for every zone) is accepted and recorded in ``stopped``; what the
+    LEDs show afterwards isn't modeled, because it isn't documented (PX-ZONE-STOP)
   - ``/ledstrip/brightness/<n>`` changes what ``/ledstrip/getbrightness`` reports (PX-BRIGHTNESS);
     ``hang`` makes a path never answer, as getbrightness does with no strips connected
   - ``?nointerrupt`` locks the marquee until ``/attract/stop``: other display calls answer 200 but
@@ -115,6 +117,14 @@ def _clear_zone(path: str) -> str | None | Any:
     return _NOT_A_CLEAR
 
 
+def _stop_zone(path: str) -> str | None:
+    """The zone (or "all") a Pulse stop path names, or None for any other path (PX-ZONE-STOP)."""
+    parts = [unquote(x) for x in path.split("/")[1:]]
+    if len(parts) == 4 and parts[:2] == ["ledstrip", "zone"] and parts[3] == "stop":
+        return parts[2]
+    return None
+
+
 class _QuietHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -133,6 +143,7 @@ class FakePixelweb:
         self.drop = False
         self.requests: list[str] = []
         self.cleared: list[str | None] = []  # zone of each clear (None: all zones), whichever form was sent
+        self.stopped: list[str] = []  # zone of each effect stop ("all" for every zone)
         self.posts: list[tuple[str, str]] = []  # (raw path, body) of each POST
         self.folders = {k: list(v) for k, v in FOLDERS.items()}
         self.effects = [dict(e) for e in EFFECTS]
@@ -207,6 +218,14 @@ class FakePixelweb:
             # /ledstrip/<z>/clear; the fake accepts either and records which zone was cleared.
             with self._lock:
                 self.cleared.append(zone)
+            return 200, "text/plain", ""
+        stopped = _stop_zone(path)
+        if stopped is not None:
+            # ASSUMPTION PX-ZONE-STOP: the reference documents /ledstrip/zone/<id or name or all>/stop;
+            # the fake answers 200 and records it. It doesn't say what the LEDs show afterwards, so neither
+            # does the fake (there is no LED state in it).
+            with self._lock:
+                self.stopped.append(stopped)
             return 200, "text/plain", ""
         if path.startswith("/ledstrip/brightness/"):
             try:
