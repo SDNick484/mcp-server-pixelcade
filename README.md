@@ -43,7 +43,7 @@ pip install -e ".[dev]" && pytest
 Requires Python 3.11+. Then check that pixelweb answers:
 
 ```sh
-PIXELCADE_URL=192.168.1.20 mcp-server-pixelcade doctor
+PIXELCADE_URL=192.0.2.20 mcp-server-pixelcade doctor
 ```
 
 `doctor` checks each layer (TCP, `/info`, the frontend's current game, Pulse) and, when one fails, says
@@ -178,13 +178,13 @@ without auth, for monitoring, with the commit the install script stamped (`"comm
   "mcpServers": {
     "pixelcade": {
       "command": "/path/to/mcp-server-pixelcade/.venv/bin/mcp-server-pixelcade",
-      "env": { "PIXELCADE_URL": "192.168.1.50" }
+      "env": { "PIXELCADE_URL": "192.0.2.50" }
     }
   }
 }
 ```
 
-For Claude Code: `claude mcp add pixelcade -e PIXELCADE_URL=192.168.1.50 -- /path/to/.venv/bin/mcp-server-pixelcade`.
+For Claude Code: `claude mcp add pixelcade -e PIXELCADE_URL=192.0.2.50 -- /path/to/.venv/bin/mcp-server-pixelcade`.
 
 Running as a service behind Cloudflare Access instead, add `https://<your host>/pixelcade/mcp` as a
 connector ([Service and Cloudflare](#service-and-cloudflare)).

@@ -461,7 +461,7 @@ async def test_unknown_endpoint_suggests_updating(mcp_client, fake):
 
 # --- Masking & Suggestions -----------------------------------------------------------------
 async def test_masked_url_in_get_status(settings, monkeypatch):
-    monkeypatch.setattr(server, "load_settings", lambda: dataclasses.replace(settings, url="http://192.168.1.50:8080"))
+    monkeypatch.setattr(server, "load_settings", lambda: dataclasses.replace(settings, url="http://192.0.2.50:8080"))
     async with Client(server.mcp) as c:
         s = (await c.call_tool("pixelcade_get_status", {})).structured_content
         assert s["url"] == "http://x.x.x.50:8080"
