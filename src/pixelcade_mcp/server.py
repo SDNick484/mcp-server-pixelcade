@@ -841,7 +841,7 @@ Zone = Annotated[
 ]
 
 
-# ASSUMPTION PX-POWER: why there's a cap at all.
+# ASSUMPTION PX-POWER: why there's a cap at all (and thermal protection can't be read back, so it stays a margin).
 def _within_cap(value: int, what: str) -> None:
     cap = client().settings.pulse_max_brightness
     if value > cap:
@@ -939,7 +939,9 @@ async def pixelcade_pulse_clear(
     if zone is None:
         return await _send(["ledstrip", "clear"], [], "All Pulse LEDs are off")
     z = _check(cfg.zone_id, zone)
-    return await _send(["ledstrip", z, "clear"], [], f"{z} is off")  # ASSUMPTION PX-ZONES: no zone/ segment
+    # ASSUMPTION PX-ZONES: the documented "clear and stop effects on a specific zone"; the shorter
+    # /ledstrip/<zone>/clear is the other documented form and is no longer sent.
+    return await _send(["ledstrip", "zone", z, "clear"], [], f"{z} is off")
 
 
 @mcp.tool(title="Set Pulse brightness", annotations=ACT_IDEMPOTENT)

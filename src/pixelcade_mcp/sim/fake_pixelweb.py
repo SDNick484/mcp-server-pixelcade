@@ -13,6 +13,8 @@ say pixelweb does, each behavior tagged with its assumption (assumptions.py):
     an empty name ``null`` (PX-IMAGES-LIST)
   - other controls answer 200 with an empty body (``/defaultmarquee``: ``{"status": "ok"}``), unknown
     paths 404 "404 page not found", as on 8.0.17 (PX-REPLIES)
+  - both documented zone clears are accepted and recorded in ``cleared``: ``/ledstrip/zone/<z>/clear``
+    and ``/ledstrip/<z>/clear``, as is ``/ledstrip/clear`` for all zones (PX-ZONES)
   - ``/ledstrip/brightness/<n>`` changes what ``/ledstrip/getbrightness`` reports (PX-BRIGHTNESS);
     ``hang`` makes a path never answer, as getbrightness does with no strips connected
   - ``?nointerrupt`` locks the marquee until ``/attract/stop``: other display calls answer 200 but
@@ -86,6 +88,21 @@ FOLDERS: dict[str, list[str]] = {
 REMOVED_LISTS = ("/arcade/list", "/still/list", "/animations/list")
 
 
+_NOT_A_CLEAR: Any = object()
+
+
+def _clear_zone(path: str) -> str | None | Any:
+    """The zone a Pulse clear path names (None: all zones), or _NOT_A_CLEAR for any other path (PX-ZONES)."""
+    parts = [unquote(x) for x in path.split("/")[1:]]
+    if parts == ["ledstrip", "clear"]:
+        return None
+    if len(parts) == 4 and parts[:2] == ["ledstrip", "zone"] and parts[3] == "clear":
+        return parts[2]
+    if len(parts) == 3 and parts[0] == "ledstrip" and parts[2] == "clear" and parts[1] not in ("zone", "brightness"):
+        return parts[1]
+    return _NOT_A_CLEAR
+
+
 class _QuietHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -103,6 +120,7 @@ class FakePixelweb:
         self.hang: set[str] = set()  # raw paths (no query) that never answer, e.g. Pulse with no strips
         self.drop = False
         self.requests: list[str] = []
+        self.cleared: list[str | None] = []  # zone of each clear (None: all zones), whichever form was sent
         self.posts: list[tuple[str, str]] = []  # (raw path, body) of each POST
         self.folders = {k: list(v) for k, v in FOLDERS.items()}
         self.showing: str | None = None
@@ -169,6 +187,13 @@ class FakePixelweb:
                 "application/json",
                 json.dumps({"brightness": self.brightness, "percentage": pct, "success": True}),
             )
+        zone = _clear_zone(path)
+        if zone != _NOT_A_CLEAR:
+            # ASSUMPTION PX-ZONES: pixelweb's reference documents both /ledstrip/zone/<z>/clear and
+            # /ledstrip/<z>/clear; the fake accepts either and records which zone was cleared.
+            with self._lock:
+                self.cleared.append(zone)
+            return 200, "text/plain", ""
         if path.startswith("/ledstrip/brightness/"):
             try:
                 self.brightness = max(0, min(255, int(unquote(path.rsplit("/", 1)[-1]))))

@@ -14,6 +14,8 @@
 
 ### Changed
 
+- `pixelcade_pulse_clear` for one zone now sends the documented `/ledstrip/zone/<zone>/clear` (which also stops effects), not `/ledstrip/<zone>/clear`. The simulator accepts both documented forms. All zones is still `/ledstrip/clear`.
+- PX-POWER now follows pixelcade.org/pulse: the V2 board powers up to 90 LEDs at reduced brightness, with thermal protection at 55, 60, and 65 C. `get_status` (`pulse.warning`) and `doctor` warn when pixelweb reports more than 90 LEDs. The brightness cap stays 128.
 - The Alpine service and the command on `PATH` start the server with `python -m pixelcade_mcp` from the venv beside `run.sh`, and use `/opt/mcp-server-pixelcade/current` when it exists (release mode). A plain `install.sh` install behaves as before.
 - A Cloudflare Access service token now gets 403 unless its client ID is in `MCP_ALLOWED_SERVICE_TOKENS`. An admitted token (an automated caller) may only call the tiers in `MCP_AUTOMATION_TIERS` (default `read,power-off`).
 - `remote.py` and its tests synced from mcp-server-shared f4719e3 (also `ratelimit.py` and its tests).

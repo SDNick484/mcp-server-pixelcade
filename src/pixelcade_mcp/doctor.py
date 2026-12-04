@@ -25,7 +25,14 @@ import httpx
 
 from . import client as client_mod
 from .assumptions import contradicted, unverified
-from .client import DEFAULT_MARQUEE_SINCE, PixelcadeClient, PixelcadeError, parse_current_game, parse_version
+from .client import (
+    DEFAULT_MARQUEE_SINCE,
+    PixelcadeClient,
+    PixelcadeError,
+    led_count_warning,
+    parse_current_game,
+    parse_version,
+)
 from .config import Settings
 from .logsafe import redact
 from .registry import doctor_lines
@@ -149,7 +156,10 @@ async def run_doctor(settings: Settings, timeout: float = 5.0) -> Report:
                 pixels = info.get("ledStripNumPixels", "?")
                 over = isinstance(live, int) and live > settings.pulse_max_brightness
                 detail = f"{pixels} LEDs, brightness {live}" + (" (above this server's cap)" if over else "")
-                add(Check("pulse", True, detail))
+                pixels_n = pixels if isinstance(pixels, int) and not isinstance(pixels, bool) else None
+                # ASSUMPTION PX-POWER: a count past the board's limit passes the check but says what it needs.
+                warning = led_count_warning(pixels_n)
+                add(Check("pulse", True, detail, _hint("pulse", warning) if warning else ""))
         else:
             add(Check("pulse", True, "no Pulse strips configured"))
     finally:

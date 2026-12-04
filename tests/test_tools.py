@@ -349,9 +349,15 @@ async def test_pulse_fill_and_clear(mcp_client, fake):
     await call(mcp_client, "pixelcade_pulse_clear")
     assert fake.requests == [
         "/ledstrip/zone/right_speaker_ring/flood?r=0&g=0&b=255",
-        "/ledstrip/right_speaker_ring/clear",
+        "/ledstrip/zone/right_speaker_ring/clear",  # ASSUMPTION PX-ZONES: the zone/ form
         "/ledstrip/clear",
     ]
+    assert fake.cleared == ["right_speaker_ring", None]
+
+
+async def test_pulse_clear_by_zone_number(mcp_client, fake):
+    await call(mcp_client, "pixelcade_pulse_clear", zone="07")
+    assert fake.requests == ["/ledstrip/zone/7/clear"]
 
 
 @pytest.mark.parametrize("zone", ["99", "../quit", "top"])
