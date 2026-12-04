@@ -229,13 +229,14 @@ All tools use the `pixelcade_` prefix to eliminate namespace collisions with sib
 | `pixelcade_pulse_effect`         | Run an effect on a Pulse zone (`rainbow`, `fire`, `mame_pacman`, …) with colors, speed, loops   |
 | `pixelcade_pulse_fill`           | Solid color on a zone                                                                          |
 | `pixelcade_pulse_clear`          | Turn off one zone (`/ledstrip/zone/<z>/clear`), or all LEDs                                    |
+| `pixelcade_pulse_stop`           | End an effect in one zone (`/ledstrip/zone/<z>/stop`) or all, without turning it off           |
 | `pixelcade_set_pulse_brightness` | Overall Pulse brightness, up to the server's cap                                               |
 
 **Costly tools.** None is costly; no tool asks for confirmation. Every tool still has an authorization
 tier: four are `read` (`pixelcade_get_status`, `pixelcade_list_artwork`, `pixelcade_list_event_effects`,
 `pixelcade_list_pulse_effects`),
-two are `power-off` (`pixelcade_blank_display`, `pixelcade_pulse_clear`) and the rest are `everyday`. A
-person may call all of them; an automated caller (a Cloudflare Access service token) gets `read` and
+three are `power-off` (`pixelcade_blank_display`, `pixelcade_pulse_clear`, `pixelcade_pulse_stop`) and
+the rest are `everyday`. A person may call all of them; an automated caller (a Cloudflare Access service token) gets `read` and
 `power-off` unless `MCP_AUTOMATION_TIERS` says otherwise ([Service and Cloudflare](#service-and-cloudflare)).
 A costly tool would ask the person for a yes in a prompt the model can't answer, and refuse where the app
 can't show it; this server has nothing a display change can't undo, and the endpoints that would qualify
@@ -335,6 +336,7 @@ guess. Hardware results so far are from pixelweb 8.0.17 on a V2 board (2026-10-2
 | `PX-EFFECTS-LIST` | medium | simulator-only |
 | `PX-DEFAULT-MARQUEE` | low | hardware-verified |
 | `PX-ZONES` | medium | simulator-only |
+| `PX-ZONE-STOP` | medium | simulator-only |
 | `PX-BRIGHTNESS` | medium | simulator-only |
 | `PX-POWER` | high | simulator-only |
 

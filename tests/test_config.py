@@ -47,7 +47,7 @@ def test_zone_id(value, expected):
     assert cfg.zone_id(value) == expected
 
 
-@pytest.mark.parametrize("value", ["36", "-1", "top_strip", "left_strip/../x", ""])
+@pytest.mark.parametrize("value", ["36", "-1", "top_strip", "left_strip/../x", "", "all"])
 def test_zone_id_refuses(value):
     with pytest.raises(cfg.InvalidValue):
         cfg.zone_id(value)

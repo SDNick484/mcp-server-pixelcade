@@ -151,7 +151,7 @@ Confirms PX-FRONTEND.
 
 ## 6. Pulse (once the strips are installed)
 
-Confirms PX-ZONES, PX-BRIGHTNESS, PX-POWER. Do this only with the strips on their own 5 V supply and a
+Confirms PX-ZONES, PX-ZONE-STOP, PX-BRIGHTNESS, PX-POWER. Do this only with the strips on their own 5 V supply and a
 common ground to the V2 board, unless the total is well under 90 LEDs and brightness is reduced (PX-POWER).
 
 1. `doctor`: the `pulse` line shows the LED count and brightness. **Record** whether it warns about the LED
@@ -161,6 +161,10 @@ common ground to the V2 board, unless the total is well under 90 LEDs and bright
    documented form, `curl -s "http://$PIXELCADE_URL:8080/ledstrip/left_strip/clear"`, and record which
    one worked (PX-ZONES).
 3. `call pulse_effect zone=left_strip effect=rainbow speed=100`, then `effect=mame_pacman`.
+   Then `call pulse_stop zone=left_strip` (it sends `/ledstrip/zone/left_strip/stop`) while an effect runs.
+   **Record** what the LEDs show afterwards: frozen on the last frame, dark, or something else. Then
+   `call pulse_effect` on two zones and `call pulse_stop` with no zone (`/ledstrip/zone/all/stop`): **record**
+   whether both stop, and whether the LEDs stay lit (PX-ZONE-STOP). `call pulse_clear` after: they go dark.
 4. `call set_pulse_brightness level=64`, then `curl -s .../ledstrip/getbrightness`: 64 (PX-BRIGHTNESS).
    `level=200` is refused with the cap message.
 5. With the external supply in place, raise the cap: `PIXELCADE_PULSE_MAX_BRIGHTNESS=255` (or in

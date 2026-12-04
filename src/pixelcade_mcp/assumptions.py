@@ -227,6 +227,19 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "Not seen on hardware (no strips connected yet): if zone/ doesn't clear, try the other form.",
     ),
     Assumption(
+        "PX-ZONE-STOP",
+        "GET /ledstrip/zone/<z>/stop stops the effect running on one zone (id or name), and "
+        "/ledstrip/zone/all/stop stops effects on every zone, without turning the LEDs off (clear does that). "
+        "What the LEDs show after a stop (frozen on the last frame, dark, or something else) is not documented "
+        "and is unknown.",
+        f'{DOCS} (Pulse API, read 2026-12-03: "Stop effects on a specific zone (by ID or name) or on all zones")',
+        "medium",
+        note="Not seen on hardware (no strips connected yet). The reference only gives the examples "
+        "/ledstrip/zone/0/stop and /ledstrip/zone/all/stop and says to use clear to also turn the zone off. "
+        "The server sends the literal segment all itself when no zone is given; a zone named all is refused. "
+        "HARDWARE_VALIDATION.md step 6 records what the LEDs show afterwards.",
+    ),
+    Assumption(
         "PX-BRIGHTNESS",
         "/ledstrip/brightness/<0-255> sets the strips' brightness and /ledstrip/getbrightness reads it back "
         "from the board.",

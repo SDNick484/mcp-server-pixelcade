@@ -86,6 +86,8 @@ From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/
 - Text line breaks are the literal two characters `\n` inside `t=`.
 - Queueing: `l=N` (N >= 1) queues; a call without `l` interrupts and clears the queue. Scripted queue
   items carry `event=FEScroll`.
+- Zone stop (end an effect, LEDs not turned off) is `/ledstrip/zone/{zone}/stop`; no zone sends the server's
+  own literal `all`, never a caller's value. What the LEDs show afterwards is unknown (PX-ZONE-STOP).
 - Zone clear is `/ledstrip/zone/{zone}/clear`, like effect and flood (PX-ZONES). The reference also documents
   `/ledstrip/{zone}/clear`; the fake accepts both, the server sends the first.
 - EmulationStation hooks call `/arcade/stream/...?event=FEScroll` on scroll and `/attract/stop` on every

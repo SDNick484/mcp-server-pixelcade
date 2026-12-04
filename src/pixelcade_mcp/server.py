@@ -1062,6 +1062,7 @@ async def pixelcade_pulse_clear(
 
     <important_notes>
     - Omit zone parameter to turn off all Pulse lighting strips, rings, and matrices simultaneously.
+    - To end an effect but leave the LEDs lit, use pixelcade_pulse_stop instead; this tool always turns them off.
     </important_notes>
     """
     _throttle(pulse_bucket, "turn off Pulse LEDs")
@@ -1071,6 +1072,29 @@ async def pixelcade_pulse_clear(
     # ASSUMPTION PX-ZONES: the documented "clear and stop effects on a specific zone"; the shorter
     # /ledstrip/<zone>/clear is the other documented form and is no longer sent.
     return await _send(["ledstrip", "zone", z, "clear"], [], f"{z} is off")
+
+
+@mcp.tool(title="Stop a Pulse effect", annotations=ACT_IDEMPOTENT)
+@tier("power-off")
+async def pixelcade_pulse_stop(
+    zone: Annotated[str | None, Field(default=None, max_length=20, description="One zone; omit for all zones.")] = None,
+) -> ActionResult:
+    """<use_case>
+    End the running effect in one Pulse zone, or in all zones, without turning the zone off.
+    </use_case>
+
+    <important_notes>
+    - Omit zone parameter to stop effects in every zone.
+    - This is not pixelcade_pulse_clear: clear also turns the LEDs off, stop only ends the animation. What the
+      LEDs show afterwards (frozen on the last frame, or something else) isn't documented.
+    - To fill a zone with a solid color instead, use pixelcade_pulse_fill.
+    </important_notes>
+    """
+    _throttle(pulse_bucket, "stop a Pulse effect")
+    # ASSUMPTION PX-ZONE-STOP: "all" is a constant chosen here, never a value passed through; zone_id
+    # refuses "all" (it isn't a zone name), so a caller can't smuggle it in as a zone either.
+    z = "all" if zone is None else _check(cfg.zone_id, zone)
+    return await _send(["ledstrip", "zone", z, "stop"], [], f"Stopped effects on {'all zones' if zone is None else z}")
 
 
 @mcp.tool(title="Set Pulse brightness", annotations=ACT_IDEMPOTENT)
@@ -1115,4 +1139,5 @@ blank_display = pixelcade_blank_display
 pulse_effect = pixelcade_pulse_effect
 pulse_fill = pixelcade_pulse_fill
 pulse_clear = pixelcade_pulse_clear
+pulse_stop = pixelcade_pulse_stop
 set_pulse_brightness = pixelcade_set_pulse_brightness
