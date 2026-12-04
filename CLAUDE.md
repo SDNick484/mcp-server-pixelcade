@@ -55,7 +55,7 @@ reasoning behind non-obvious changes instead of only making them.
 - Every model-supplied path value goes through `config.path_segment` (or a stricter validator) and is
   percent-encoded with `quote(safe="")` by `client.build_path`.
 - Pulse brightness and effect intensity respect `Settings.pulse_max_brightness` (default 128): the V2
-  board can only power ~40 LEDs itself.
+  board can power up to 90 LEDs itself at reduced brightness (PX-POWER).
 - Raise `PixelcadeError` (a `ToolError`) for anything the model or user can act on.
 - Log to **stderr only**. stdout is the MCP stdio transport.
 - Every tool has a `title`, explicit `ToolAnnotations`, and constrained args via
@@ -86,7 +86,8 @@ From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/
 - Text line breaks are the literal two characters `\n` inside `t=`.
 - Queueing: `l=N` (N >= 1) queues; a call without `l` interrupts and clears the queue. Scripted queue
   items carry `event=FEScroll`.
-- Zone clear is `/ledstrip/{zone}/clear` (no `zone/` segment), unlike effect and flood.
+- Zone clear is `/ledstrip/zone/{zone}/clear`, like effect and flood (PX-ZONES). The reference also documents
+  `/ledstrip/{zone}/clear`; the fake accepts both, the server sends the first.
 - EmulationStation hooks call `/arcade/stream/...?event=FEScroll` on scroll and `/attract/stop` on every
   game launch, so anything we show is temporary.
 - `?nointerrupt` locks the marquee against *all* other API calls until `/attract/stop`. Pixelcade's

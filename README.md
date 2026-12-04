@@ -226,7 +226,7 @@ All tools use the `pixelcade_` prefix to eliminate namespace collisions with sib
 | `pixelcade_blank_display`        | Black screen                                                                                   |
 | `pixelcade_pulse_effect`         | Run an effect on a Pulse zone (`rainbow`, `fire`, `mame_pacman`, …) with colors, speed, loops   |
 | `pixelcade_pulse_fill`           | Solid color on a zone                                                                          |
-| `pixelcade_pulse_clear`          | Turn off one zone, or all LEDs                                                                 |
+| `pixelcade_pulse_clear`          | Turn off one zone (`/ledstrip/zone/<z>/clear`), or all LEDs                                    |
 | `pixelcade_set_pulse_brightness` | Overall Pulse brightness, up to the server's cap                                               |
 
 **Costly tools.** None is costly; no tool asks for confirmation. Every tool still has an authorization
@@ -281,9 +281,12 @@ Every tool that changes the display returns the same structured result as the si
   `/`, `\`, `.`/`..` or control characters) and is then percent-encoded, `/` included. Zones, colors,
   tickers and team codes are validated; effect names must match a strict pattern.
 - **A Pulse brightness cap**, 128 by default. Each WS2812B LED can draw 60 mA at full white, and Pixelcade
-  warns that powering more than about 40 LEDs from the V2 board without an external 5V supply (with a
-  common ground) can overload it. Raise `PIXELCADE_PULSE_MAX_BRIGHTNESS` once your strips have their own
-  supply. The firmware's own thermal throttling (55/60/65 °C) is a backstop, not a plan.
+  says the V2 board can power up to 90 LEDs itself if brightness is reduced (and warns against more than
+  40 directly), and more needs an external 5V supply with a common ground. `get_status` and `doctor`
+  warn when pixelweb reports more than 90 LEDs. Raise `PIXELCADE_PULSE_MAX_BRIGHTNESS` once your strips
+  have their own supply. The board's thermal protection (brightness to 50% at 55 °C and 25% at 60 °C, LEDs
+  off at 65 °C, recovery below 48 °C) is a backstop, not a plan, and pixelweb doesn't report the
+  temperature, so the server can't see it.
 - **Pixelweb has no authentication**, so anything on your LAN can already call every endpoint. Keep port
   8080 off the internet. Over HTTP, this server is the gate: Access assertions are checked on every
   request, and without Access it serves only its own machine ([Service and Cloudflare](#service-and-cloudflare)).

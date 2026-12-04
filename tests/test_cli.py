@@ -111,6 +111,17 @@ def test_doctor_flags_brightness_above_the_cap(env, capsys, monkeypatch):
     assert code == 0 and "brightness 200 (above this server's cap)" in out
 
 
+@pytest.mark.parametrize(("pixels", "warns"), [(90, False), (91, True)])
+def test_doctor_warns_above_what_the_board_powers(env, capsys, pixels, warns):
+    # ASSUMPTION PX-POWER
+    env.info["ledStripNumPixels"] = pixels
+    code, out, _ = run(["doctor"], capsys)
+    assert code == 0 and f"ok pulse     {pixels} LEDs" in out
+    assert ("external 5 V supply with a common ground" in out) is warns
+    if warns:
+        assert f"step {STEP['pulse']}" in out
+
+
 def test_doctor_points_at_the_validation_step(env, capsys):
     env.routes["/info"] = (500, "boom")
     code, out, _ = run(["check"], capsys)  # `check` is an alias

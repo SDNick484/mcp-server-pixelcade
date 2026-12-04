@@ -79,6 +79,8 @@ class Pulse(TypedDict):
     # False: strips are configured in pixelweb but the board didn't answer (none connected, or no power);
     # brightness is then pixelweb's setting. None: not asked (strips not configured, or pixelweb unreachable).
     responding: bool | None
+    # Set when the configured LED count is more than the board powers itself (PX-POWER); None otherwise.
+    warning: str | None
 
 
 class Status(TypedDict):
@@ -117,6 +119,22 @@ def parse_current_game(body: str) -> CurrentGame | None:
 # How long get_status and doctor wait for the Pulse board: it doesn't answer when strips are configured
 # but not connected (PX-BRIGHTNESS), so waiting the full PIXELCADE_TIMEOUT would stall every status call.
 PULSE_STATUS_TIMEOUT_S = 2.0
+
+# ASSUMPTION PX-POWER: the most LEDs pixelcade.org/pulse says the V2 board can power itself, and only with
+# the brightness reduced. Past this, an external 5 V supply with a common ground is needed.
+BOARD_MAX_LEDS = 90
+
+
+def led_count_warning(pixels: int | None) -> str | None:
+    """The note get_status and doctor give when the configured LED count is more than the board powers (PX-POWER)."""
+    if pixels is None or pixels <= BOARD_MAX_LEDS:
+        return None
+    return (
+        f"{pixels} LEDs is more than the V2 board powers itself, even at reduced brightness "
+        f"(Pixelcade's limit is {BOARD_MAX_LEDS}). The strips need an external 5 V supply with a common ground "
+        "to the board."
+    )
+
 
 # ASSUMPTION PX-DEFAULT-MARQUEE: new in pixelweb 8.0.14, and only in the release notes.
 DEFAULT_MARQUEE_SINCE = (8, 0, 14)
@@ -281,7 +299,13 @@ class PixelcadeClient:
                 software_version=None,
                 current_game=None,
                 pulse=Pulse(
-                    supported=None, enabled=None, pixels=None, brightness=None, max_brightness=cap, responding=None
+                    supported=None,
+                    enabled=None,
+                    pixels=None,
+                    brightness=None,
+                    max_brightness=cap,
+                    responding=None,
+                    warning=None,
                 ),
                 animated_marquees=None,
             )
@@ -313,6 +337,7 @@ class PixelcadeClient:
         # pixelweb 8's "static PNG marquees only" setting (seen in /info on 8.0.17); absent on older versions.
         no_anim = info.get("noAnimatedMarquees")
 
+        pixels = _intval(info, "ledStripNumPixels")
         return Status(
             url=mask_url(self.settings.url),
             dry_run=self.settings.dry_run,
@@ -328,10 +353,11 @@ class PixelcadeClient:
             pulse=Pulse(
                 supported=_bool(info, "hasLEDStripSupport"),
                 enabled=enabled,
-                pixels=_intval(info, "ledStripNumPixels"),
+                pixels=pixels,
                 brightness=brightness,
                 max_brightness=cap,
                 responding=responding,
+                warning=led_count_warning(pixels) if enabled else None,
             ),
             animated_marquees=(not no_anim) if isinstance(no_anim, bool) else None,
         )

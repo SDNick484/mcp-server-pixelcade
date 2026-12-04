@@ -191,11 +191,14 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     Assumption(
         "PX-ZONES",
         "Pulse zones are named (left_strip, right_strip, ...) or numbered 0-35; effects are "
-        "/ledstrip/zone/<z>/effect/<name>, fills /ledstrip/zone/<z>/flood, but clearing one zone is "
-        "/ledstrip/<z>/clear (no zone/ segment).",
-        f"{DOCS} (Pulse API)",
+        "/ledstrip/zone/<z>/effect/<name>, fills /ledstrip/zone/<z>/flood, and clearing one zone has two "
+        "documented forms: /ledstrip/zone/<z>/clear (id or name; clears and stops effects) and "
+        "/ledstrip/<z>/clear (blanks the zone). The server sends the first.",
+        f"{DOCS} (Pulse API, read 2026-12-03)",
         "medium",
-        note="The clear path's missing zone/ segment may be a documentation typo; check it first.",
+        note="Earlier readings of the reference showed only the second form, which looked like a typo. Now both "
+        "are documented; the server sends zone/ because it matches effect and flood and says it stops effects. "
+        "Not seen on hardware (no strips connected yet): if zone/ doesn't clear, try the other form.",
     ),
     Assumption(
         "PX-BRIGHTNESS",
@@ -209,11 +212,17 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     ),
     Assumption(
         "PX-POWER",
-        "Each WS2812B LED draws up to 60 mA at full white, and the V2 board can power only about 40 LEDs "
-        "itself; more needs an external 5 V supply with a common ground. Hence the default brightness cap of 128.",
-        "pixelcade.org/pulse (Powering and Safety)",
+        "Each WS2812B LED draws up to 60 mA at full white. The V2 board can power up to 90 LEDs itself, provided "
+        "brightness is reduced; more than that needs an external 5 V supply with a common ground. Its thermal "
+        "protection cuts brightness to 50% at 55 C and 25% at 60 C, stops all effects and turns the LEDs off at "
+        "65 C, and recovers below 48 C. Hence the default brightness cap of 128, and a warning when /info "
+        "reports more than 90 LEDs.",
+        "pixelcade.org/pulse (Powering and Safety, read 2026-12-03)",
         "high",
-        note="Pixelcade's own guidance. The cap is a safety margin, not a measured limit.",
+        note="Pixelcade's own guidance. The same page also warns not to power more than 40 LEDs directly from the "
+        "board, so 90 is the ceiling at reduced brightness, not a safe default. /info has no temperature field, "
+        "so the server can't read the board's temperature or tell when protection has kicked in. The cap is a "
+        "safety margin, not a measured limit.",
     ),
 )
 

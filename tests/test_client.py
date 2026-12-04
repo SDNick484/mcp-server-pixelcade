@@ -145,9 +145,49 @@ async def test_status(settings, fake):
     assert s["current_game"] == {"system": "mame", "rom": "digdug"}
     # The board's live value beats /info's stored setting.
     assert s["pulse"] == {
-        "supported": True, "enabled": True, "pixels": 90, "brightness": 64, "max_brightness": 128, "responding": True
+        "supported": True, "enabled": True, "pixels": 90, "brightness": 64, "max_brightness": 128, "responding": True,
+        "warning": None,
     }  # fmt: skip
     assert s["animated_marquees"] is True
+
+
+async def test_fake_accepts_both_documented_zone_clears(settings, fake):
+    # ASSUMPTION PX-ZONES: the reference documents /ledstrip/zone/<z>/clear and /ledstrip/<z>/clear.
+    c = PixelcadeClient(settings)
+    try:
+        for segments in (["ledstrip", "zone", "left_strip", "clear"], ["ledstrip", "right_strip", "clear"]):
+            assert await c.get(segments) == ""
+        await c.get(["ledstrip", "clear"])
+        await c.get(["ledstrip", "zone", "3", "effect", "fire"])  # not a clear
+    finally:
+        await c.aclose()
+    assert fake.cleared == ["left_strip", "right_strip", None]
+
+
+@pytest.mark.parametrize(("pixels", "warns"), [(90, False), (91, True), (50, False)])
+async def test_status_warns_above_what_the_board_powers(settings, fake, pixels, warns):
+    # ASSUMPTION PX-POWER: up to 90 LEDs at reduced brightness; 91 and over needs an external supply.
+    fake.info["ledStripNumPixels"] = pixels
+    c = PixelcadeClient(settings)
+    try:
+        s = await c.status()
+    finally:
+        await c.aclose()
+    warning = s["pulse"]["warning"]
+    assert (warning is not None) is warns
+    if warns:
+        assert f"{pixels} LEDs" in warning and "external 5 V supply" in warning and "common ground" in warning
+
+
+async def test_status_has_no_led_warning_when_strips_are_off(settings, fake):
+    fake.info["ledStrip"] = False
+    fake.info["ledStripNumPixels"] = 300
+    c = PixelcadeClient(settings)
+    try:
+        s = await c.status()
+    finally:
+        await c.aclose()
+    assert s["pulse"]["warning"] is None
 
 
 async def test_status_when_configured_strips_dont_answer(settings, fake):
