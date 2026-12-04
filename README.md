@@ -87,6 +87,31 @@ enables and restarts both services. CI runs `deploy/alpine/smoke-test.sh` in a s
 command on `PATH` against the simulator, and the OpenRC service (as its user, an MCP call over HTTP,
 Access settings from the env file).
 
+#### Deployed on every merge (optional)
+
+`deploy/app.toml` is the manifest for [ha-deploy](https://github.com/SDNick484/ha-deploy)'s release
+mode, which deploys every merge to `main` whose checks passed and puts the previous release back if
+the new one does not come up reporting its commit on `/healthz`. It builds each commit as an
+unprivileged user with `deploy/release/build.sh` (a venv and `run.sh`, nothing else), installs it as
+`/opt/mcp-server-pixelcade/releases/<sha>`, and points `/opt/mcp-server-pixelcade/current` at it. The
+OpenRC script and the command on `PATH` use `current` when it exists and the plain install otherwise,
+so one host can move from `install.sh` to release mode without a reinstall: the settings in
+`/etc/mcp-server-pixelcade/env` are never touched. On the deploy host, once:
+
+```sh
+# as root, after `sh deploy/alpine/install.sh` has been run at some point (user, settings, service)
+vim /etc/ha-deploy/projects.conf      # this server's line: mode=release repo=... user=mcp-pixelcade health=...
+rc-service ha-deploy reload
+su -s /bin/sh deploy -c 'git -C /srv/mcp/mcp-server-pixelcade pull --ff-only'
+su -s /bin/sh deploy -c 'ha-deploy adopt mcp-pixelcade --sha "$(git -C /srv/mcp/mcp-server-pixelcade rev-parse HEAD)"'
+install -m 0755 /srv/mcp/mcp-server-pixelcade/deploy/alpine/mcp-server-pixelcade /usr/local/bin/   # the command on PATH
+rc-update add mcp-server-pixelcade default
+```
+
+The CI `release` job (`deploy/release/rehearse.sh`) runs that adoption with the real deployer in an
+`alpine:3.24` container, then a deploy of a second commit, and a deploy of a commit that cannot start,
+which must end with the previous release running again.
+
 ### In a container (optional)
 
 `deploy/docker/Dockerfile` builds a non-root image (user 10001) with an optional `config.json` in the `/data` volume:
