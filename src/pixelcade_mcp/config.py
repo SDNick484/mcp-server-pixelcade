@@ -262,7 +262,7 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 
 def normalize_url(raw: str) -> str:
-    """'batocera.local' or '192.168.1.20:8080' -> 'http://...:8080' (no trailing slash)."""
+    """'batocera.local' or '192.0.2.20:8080' -> 'http://...:8080' (no trailing slash)."""
     v = raw.strip().rstrip("/")
     if "://" not in v:
         v = "http://" + v

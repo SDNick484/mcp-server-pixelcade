@@ -27,7 +27,7 @@ at steps 1, 5 and 6 by number, so keep the numbering if you edit this file.
 
 ## Before you start
 
-- The arcade on, Batocera at the frontend, and its IP (192.168.1.20 at last check).
+- The arcade on, Batocera at the frontend, and its IP address.
 - A machine on the same LAN with this repo:
 
 ```sh
@@ -35,7 +35,7 @@ git clone https://github.com/SDNick484/mcp-server-pixelcade.git && cd mcp-server
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest -q                          # expect: all passed
-export PIXELCADE_URL=192.168.1.20
+export PIXELCADE_URL=192.0.2.20
 mkdir -p captures
 ```
 
@@ -56,7 +56,7 @@ To rehearse first: `mcp-server-pixelcade simulate --write-config /tmp/pxsim`, th
 Confirms PX-INFO.
 
 1. `mcp-server-pixelcade doctor`. Expect `ok` for config, tcp and info, with `LED 128x32, V2 board True`.
-2. `curl -s http://192.168.1.20:8080/info > captures/info.json`. **Record** which of the fields in
+2. `curl -s http://$PIXELCADE_URL:8080/info > captures/info.json`. **Record** which of the fields in
    PX-INFO are present, and the pixelweb version. If doctor says it's older than 8.0.14, update
    Pixelcade before step 2.7, or skip that step.
 3. `doctor --json > captures/doctor.json`: the address should read `x.x.x.20` (redaction).
@@ -77,15 +77,15 @@ contradicted here (see 5).
 5. Artwork lists. The documented `/arcade/list`, `/still/list` and `/animations/list` answer 404 on
    pixelweb 8.0.17 (PX-LISTS, contradicted); pixelweb's own web page lists a folder with
    `POST /api/images/list` (PX-IMAGES-LIST):
-   `curl -s -X POST -H Content-Type:application/json -d '{"name":"mame"}' http://192.168.1.20:8080/api/images/list | head -c 300`.
+   `curl -s -X POST -H Content-Type:application/json -d '{"name":"mame"}' http://$PIXELCADE_URL:8080/api/images/list | head -c 300`.
    Then `call list_artwork folder=mame contains=pac`, `folder=animations limit=5`, and `folder=still`
    (expect a refusal naming the folder, without the arcade's file path).
-6. Scroll to a game in the frontend, then `curl -s http://192.168.1.20:8080/currentgame`. **Record** the
+6. Scroll to a game in the frontend, then `curl -s http://$PIXELCADE_URL:8080/currentgame`. **Record** the
    exact format (PX-CURRENTGAME). `call show_text text=HI`, then `call show_current_game`: the frontend's
    marquee comes back. If you have a game whose ROM name has a comma (`..., The (USA)`), select it and
    check that `get_status` shows the whole name.
 7. `call show_default_marquee`: **record** what appears (the default marquee, on the LED and on an LCD
-   if you have one) and `curl -si http://192.168.1.20:8080/defaultmarquee | head -1` (PX-DEFAULT-MARQUEE).
+   if you have one) and `curl -si http://$PIXELCADE_URL:8080/defaultmarquee | head -1` (PX-DEFAULT-MARQUEE).
    On a pixelweb older than 8.0.14, expect a refusal that names 8.0.14.
 
 ## 3. Text

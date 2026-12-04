@@ -77,8 +77,8 @@ def test_tickers_and_teams():
     ("raw", "expected"),
     [
         ("batocera.local", "http://batocera.local:8080"),
-        ("192.168.1.20", "http://192.168.1.20:8080"),
-        ("http://192.168.1.20:8090/", "http://192.168.1.20:8090"),
+        ("192.0.2.20", "http://192.0.2.20:8080"),
+        ("http://192.0.2.20:8090/", "http://192.0.2.20:8090"),
     ],
 )
 def test_normalize_url(raw, expected):

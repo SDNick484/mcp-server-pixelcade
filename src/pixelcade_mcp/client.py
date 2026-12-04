@@ -345,7 +345,7 @@ def _connect_advice(url: str, exc: Exception) -> str:
     if "name or service not known" in msg or "nodename nor servname" in msg or "getaddrinfo" in msg:
         return (
             f"Can't resolve {masked_host}. mDNS (.local names) often doesn't cross VLANs or work under WSL2; "
-            "set PIXELCADE_URL to the arcade's IP address, e.g. http://192.168.1.50:8080."
+            "set PIXELCADE_URL to the arcade's IP address, e.g. http://192.0.2.50:8080."
         )
     return (
         f"pixelweb isn't answering at {masked_url}. Is the arcade powered on and on the network? "
