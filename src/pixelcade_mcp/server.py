@@ -804,7 +804,8 @@ async def pixelcade_play_overlay(
         Annotated[int, Field(ge=1, le=60)] | Literal["stay"] | None,
         Field(
             description="Omit: play the GIF once, then the marquee goes back to the current game by itself. "
-            "A number of seconds (1-60): go back after that long. 'stay': don't ask for the marquee back."
+            "A number of seconds (1-60): go back after that long, even mid-GIF. 'stay': don't ask for the "
+            "marquee back; it is left blank."
         ),
     ] = None,
 ) -> ActionResult:
@@ -813,10 +814,12 @@ async def pixelcade_play_overlay(
     </use_case>
 
     <important_notes>
-    - Needs a GIF: rom must have an animated version (list_artwork kind='animated'). PNGs are ignored.
+    - Needs a GIF: rom must have an animated version (list_artwork kind='animated'). With no GIF (a missing
+      game, or a PNG only) pixelweb answers OK and nothing plays, so outcome 'done' can't confirm it played.
     - system='mameoutput' with an effect name from pixelcade_list_event_effects plays a game event effect
       (needs pixelweb 8.0.26 or newer).
-    - Unlike show_game_marquee, it doesn't replace the marquee or skip the queue: a second overlay overlaps the first.
+    - A second overlay replaces the first at once. It plays even while a widget is locked, and afterwards
+      the marquee goes back to that widget rather than the game.
     - LED only; LCD options (color, lcd, coalesce) are never sent.
     </important_notes>
     """
@@ -824,7 +827,7 @@ async def pixelcade_play_overlay(
     s = _check(cfg.path_segment, system, "system", 60)
     r = _check(cfg.path_segment, rom, "rom")
     # ASSUMPTION PX-OVERLAY: ?return goes back to the current game once the GIF has played, ?return=N after
-    # N seconds. Not touched: server._Marquees (whether /currentgame moves for an overlay isn't known).
+    # N seconds. Not touched: server._Marquees (/currentgame doesn't move for an overlay).
     query: Query
     if return_after is None:
         query, then = [("return", None)], "then the marquee goes back to the current game"
@@ -840,7 +843,8 @@ async def pixelcade_play_overlay(
     except PixelcadeError as exc:
         if exc.status != 404:
             raise
-        # A 404 is ambiguous (PX-OVERLAY): missing GIF, or a pixelweb without the endpoint. Say both.
+        # pixelweb 8.2.0 answers a missing GIF with 200 (PX-OVERLAY), so a 404 is a pixelweb without the
+        # endpoint, or one that does answer 404 for a missing GIF. Say both.
         hint = (
             "game event effects need pixelweb 8.0.26 or newer and the latest LED artwork; "
             "list_event_effects shows which this setup can play."

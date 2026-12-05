@@ -11,8 +11,9 @@ say pixelweb does, each behavior tagged with its assumption (assumptions.py):
   - the documented /arcade/list, /still/list and /animations/list answer 404, as on 8.0.17 (PX-LISTS)
   - ``POST /api/images/list`` {"name": <folder>} lists a folder's files; a missing folder answers 400,
     an empty name ``null`` (PX-IMAGES-LIST)
-  - other controls answer 200 with an empty body (``/defaultmarquee``: ``{"status": "ok"}``), unknown
-    paths 404 "404 page not found", as on 8.0.17 (PX-REPLIES)
+  - other controls answer 200 with an empty body (``/defaultmarquee``: ``{"status": "ok"}``; ``/attract/stop``:
+    ``{"status": "stopped", "stopped": ["widgets"]}``, as on 8.2.0), unknown paths 404 "404 page not found",
+    as on 8.0.17 (PX-REPLIES)
   - both documented zone clears are accepted and recorded in ``cleared``: ``/ledstrip/zone/<z>/clear``
     and ``/ledstrip/<z>/clear``, as is ``/ledstrip/clear`` for all zones (PX-ZONES)
   - ``/ledstrip/zone/<z>/stop`` (``all`` for every zone) is accepted and recorded in ``stopped``; what the
@@ -23,10 +24,11 @@ say pixelweb does, each behavior tagged with its assumption (assumptions.py):
   - ``?nointerrupt`` locks the marquee until ``/attract/stop``: other display calls answer 200 but
     change nothing, and Pulse calls aren't locked (PX-ATTRACT-LOCK). ``screensaver()`` does what
     Pixelcade's Batocera screensaver-start hook does.
-  - ``/animation/overlay/<console>/<rom>`` plays a GIF over the marquee without touching ``showing``,
-    ``current_game`` or the lock; no GIF answers 404 (the real error is undocumented). ``mameoutput`` plays
-    an effect from ``effects``; ``/effects/list`` lists them (PX-OVERLAY, PX-EFFECTS-LIST). Route
-    ``/effects/list`` to 404 for a pixelweb older than 8.0.26.
+  - ``/animation/overlay/<console>/<rom>`` plays a GIF over the marquee (recorded in ``overlays``) without
+    touching ``showing``, ``current_game`` or the lock; with no GIF (a missing game, a PNG only) it answers
+    200 and empty and plays nothing, as 8.2.0 did. ``mameoutput`` plays an effect from ``effects``;
+    ``/effects/list`` lists them, ``event`` on some rows only (PX-OVERLAY, PX-EFFECTS-LIST). Route
+    ``/effects/list`` to 404 for a pixelweb older than 8.0.26, or an overlay to 404 for one without overlays.
   - ``/defaultmarquee`` exists, as in pixelweb 8.0.14+ (PX-DEFAULT-MARQUEE); route it to 404 for an older one
 
 ``showing`` is the display call the marquee is showing now (None after a stop), which is
@@ -91,9 +93,11 @@ FOLDERS: dict[str, list[str]] = {
     "animations": ["0rain.png", "explosion.png", "fireworks.png", "pacghosts.png"],
     "user": ["custom-logo.gif"],
 }  # fmt: skip
-# ASSUMPTION PX-EFFECTS-LIST: game event effects (name, led, lcd, event). Only generic_shot's event text
-# is from the docs; the rest are made up for tests. One is LCD-only, to exercise the led filter.
+# ASSUMPTION PX-EFFECTS-LIST: game event effects (name, led, lcd, and event on some rows only). generic_shot
+# and 1942_explosion are as pixelweb 8.2.0 listed them; the rest are made up for tests. One is LCD-only, to
+# exercise the led filter.
 EFFECTS: list[dict[str, Any]] = [
+    {"name": "1942_explosion", "led": True, "lcd": False},
     {"name": "generic_shot", "led": True, "lcd": True, "event": "shot fired"},
     {"name": "startup_coin1", "led": True, "lcd": True, "event": "coin inserted"},
     {"name": "racing_winner", "led": True, "lcd": False, "event": "race won"},
@@ -252,9 +256,8 @@ class FakePixelweb:
             reply = {"count": len(listed), "lcdListed": True, "effects": listed}
             return 200, "application/json", json.dumps(reply)
         if path.startswith("/animation/overlay/"):
-            # ASSUMPTION PX-OVERLAY: plays once over the marquee; it doesn't replace what is showing, move
-            # /currentgame or obey the lock (none of that is known). No GIF answers 404: the real error is
-            # undocumented.
+            # ASSUMPTION PX-OVERLAY: plays once over the marquee, through the lock, without moving
+            # /currentgame. No GIF (missing, or a PNG only) answers 200 and empty and plays nothing.
             parts = [unquote(x) for x in path.split("/")[3:]]
             if len(parts) != 2:
                 return 404, "text/plain", "404 page not found"
@@ -264,7 +267,7 @@ class FakePixelweb:
             else:
                 found = f"{rom}.gif" in self.folders.get(console, [])
             if not found:
-                return 404, "text/plain", f"no GIF found for {console}/{rom}"
+                return 200, "text/plain", ""
             self.overlays.append(raw)
             return 200, "text/plain", ""
         if path.startswith(CONTROL_PREFIXES) or path == "/widgets/stop":
@@ -281,6 +284,8 @@ class FakePixelweb:
             # artwork; /defaultmarquee answers {"status": "ok"}.
             if path == "/defaultmarquee":
                 return 200, "application/json", '{"status": "ok"}'
+            if path == "/attract/stop":  # 8.2.0; 8.0.17 answered empty
+                return 200, "application/json", '{"status":"stopped","stopped":["widgets"]}'
             return 200, "text/plain", ""
         return 404, "text/plain", "404 page not found"
 
