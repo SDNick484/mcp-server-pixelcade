@@ -10,7 +10,8 @@ Sources, read 2026-10: Pixelcade's API reference (pixelcade.org/developers), the
 Pulse page (pixelcade.org/pulse), the release notes (pixelcade.org/release-notes,
 through pixelweb 8.0.17), and Pixelcade's own Batocera hook scripts
 (github.com/alinke/pixelcade-linux, batocera/scripts/). Nothing has been seen on
-the owner's marquee yet. To record a result, set ``status`` to
+the owner's marquee until the first hardware run (SEEN, 2026-10-22); later runs have
+their own descriptions below. To record a result, set ``status`` to
 "hardware-verified" (or "hardware-contradicted"), say what you saw in ``note``.
 
 Confidence is about the *claim*, judged from its source:
@@ -32,6 +33,10 @@ DOCS = "pixelcade.org/developers"
 SCRIPTS = "pixelcade-linux batocera/scripts"
 RELEASES = "pixelcade.org/release-notes"
 SEEN = "Seen 2026-10-22 on a V2 LED (firmware PIXR0023), pixelweb 8.0.17 on Batocera 43, from a Proxmox LXC: "
+SEEN_8_2 = (
+    "Seen 2026-12-05 on the same V2 LED (firmware PIXR0023), pixelweb 8.2.0, through the `call` command on a "
+    "Proxmox LXC plus raw curl from the LAN; the owner watched the marquee: "
+)
 
 
 ASSUMPTIONS: tuple[Assumption, ...] = (
@@ -97,14 +102,16 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     ),
     Assumption(
         "PX-REPLIES",
-        'Controls answer 200 with an empty body (/defaultmarquee: {"status": "ok"}), even when the '
-        "artwork is missing; an endpoint this pixelweb doesn't have answers 404 '404 page not found'.",
+        'Controls answer 200 with an empty body (/defaultmarquee: {"status": "ok"}; on 8.2.0 /attract/stop: '
+        '{"status":"stopped","stopped":["widgets"]}), even when the artwork is missing; an endpoint this '
+        "pixelweb doesn't have answers 404 '404 page not found'.",
         "pixelweb is a Go net/http server; hardware",
         "low",
         status="hardware-verified",
         note=SEEN + "every control call answered 200 with nothing in the body; /arcade/stream/mame/nosuchgame "
         "answered 200 too, so a reply can't say whether artwork exists (list_artwork can). The claim used to "
-        "say 'a short body'.",
+        "say 'a short body'. " + SEEN_8_2 + "/attract/stop now answers the JSON above (the claim was corrected "
+        "to say so); overlays for a missing GIF and a PNG-only game still answered 200 and empty.",
     ),
     Assumption(
         "PX-TEXT",
@@ -179,29 +186,40 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
     ),
     Assumption(
         "PX-OVERLAY",
-        "GET /animation/overlay/<console>/<rom> plays <rom>'s GIF once over the marquee (LED only; a PNG is "
-        "ignored; it bypasses the queue, a second overlay overlaps the first, and loop parameters don't apply). "
-        "Bare ?return hands the marquee back to the current game when the GIF has finished; ?return=<seconds> "
-        "after that long; neither leaves it to pixelweb. /animation/overlay/mameoutput/<effect> plays a game "
-        "event effect (pixelweb 8.0.26+ with the latest LED artwork). Errors are documented for a missing GIF and "
-        "for 'Write in progress'.",
+        "GET /animation/overlay/<console>/<rom> plays <rom>'s GIF once over the marquee and answers 200 with an "
+        "empty body. With no GIF (a missing game, or a PNG only) it answers the same and plays nothing. A second "
+        "overlay replaces the first at once. It plays through a ?nointerrupt lock and doesn't move /currentgame. "
+        "Bare ?return hands the marquee back when the GIF has finished; ?return=<seconds> after that long, even "
+        "mid-GIF; without either the marquee is left blank. /animation/overlay/mameoutput/<effect> plays a game "
+        "event effect.",
         f"{DOCS} (overlay animations, read 2026-12-03)",
         "medium",
-        note="Documented only, and no version is given for the first form. Unknown: the response body; the "
-        "status and body of the documented errors (PX-REPLIES says missing artwork answers 200 and empty, so "
-        "the fake answers 404 and the server treats any non-2xx as an error, with a 404 hint covering both a "
-        "missing GIF and an old pixelweb); what 'stay' leaves on the marquee; whether the attract lock "
-        "(PX-ATTRACT-LOCK) or the queue holds an overlay back; whether /currentgame moves.",
+        status="hardware-verified",
+        note=SEEN_8_2 + "with the frontend on 1941, mame/1942 played once and 1941 came back by itself after "
+        "about 10 s; ?return=5 brought it back sooner; no return left it blank; 1943 about 3 s after 1942 "
+        "replaced it at once, and 1941 came back; get_status and /currentgame still said mame/1941. Under a "
+        "locked clock the overlay played, and the clock (not 1941) showed afterwards; the clock hadn't been seen "
+        "before the overlay that time (seen once, not explained; a second lock showed it at once). mame/nosuchgame "
+        "and the PNG-only 'Pac & Pal' answered 200, empty, and nothing changed. mameoutput/generic_shot played "
+        "briefly and 1941 came back (a first send at 20:01:51 UTC wasn't watched). The claim was corrected from "
+        "the docs: a second overlay overlaps the first; errors for a missing GIF. Not covered, and dropped from "
+        "the claim: whether it bypasses the queue, whether loop parameters apply, the 'Write in progress' error, "
+        "an LCD.",
     ),
     Assumption(
         "PX-EFFECTS-LIST",
-        'GET /effects/list returns {"count": N, "lcdListed": bool, "effects": [{"name", "led", "lcd", "event", '
-        '"play"}]}: every mameoutput effect this setup can play, led being true when the LED has the GIF. Needs '
-        "pixelweb 8.0.26 or newer, so an older one answers 404.",
+        'GET /effects/list returns {"count": N, "lcdListed": bool, "effects": [{"name", "led", "lcd", "play"}]}, '
+        'with an "event" string on some rows only: every mameoutput effect this setup can play, led being true '
+        "when the LED has the GIF. Documented as needing pixelweb 8.0.26 or newer.",
         f"{DOCS} (effects list, read 2026-12-03)",
         "medium",
-        note="Documented only, with one example row. The 'play' path is never used: paths are built in "
-        "server.py. The 404 for an older pixelweb is inferred from PX-REPLIES.",
+        status="hardware-verified",
+        note=SEEN_8_2 + "200, application/json, count 147, lcdListed false, every row led true and lcd false; "
+        "18 rows carry event (generic_shot: 'shot fired', 1player, generic_death, ...), the rest don't. The claim "
+        "was corrected from the docs, which show event on every row. list_event_effects matched it. The 'play' "
+        "path is never used: paths are built in server.py. Not covered: the 404 on a pixelweb older than 8.0.26 "
+        "(inferred from PX-REPLIES; the server relies on it for its 'needs 8.0.26' message), an led false row "
+        "(none on this setup).",
     ),
     Assumption(
         "PX-DEFAULT-MARQUEE",

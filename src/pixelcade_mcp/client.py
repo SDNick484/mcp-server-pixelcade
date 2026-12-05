@@ -190,7 +190,7 @@ def parse_artwork(data: Any) -> list[Artwork]:
     return sorted(rows.values(), key=lambda r: r["name"].lower())
 
 
-# ASSUMPTION PX-EFFECTS-LIST: {"count": N, "lcdListed": bool, "effects": [{name, led, lcd, event, play}]}.
+# ASSUMPTION PX-EFFECTS-LIST: {"count": N, "lcdListed": bool, "effects": [{name, led, lcd, play, event?}]}.
 def parse_event_effects(data: Any) -> list[EventEffect]:
     """/effects/list -> one row per effect, sorted by name. Each entry's ``play`` path is dropped on
     purpose: play_overlay builds its own path from validated segments, so nothing pixelweb says becomes a URL."""

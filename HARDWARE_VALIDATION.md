@@ -1,7 +1,7 @@
 # Hardware validation (Pixelcade LED, V2 board)
 
-Steps 1 to 5 and 7 have run on a real Pixelcade (V2 board, pixelweb 8.0.17, 2026-10-22); step 6 (Pulse)
-waits for strips.
+Steps 1 to 5 and 7 have run on a real Pixelcade (V2 board, pixelweb 8.0.17, 2026-10-22), and steps 2.8
+and 2.9 on the same board with pixelweb 8.2.0 (2026-12-05); step 6 (Pulse) waits for strips.
 The server was built from Pixelcade's API
 reference and its Batocera hook scripts, and tested against a wire-level fake pixelweb
 (`src/pixelcade_mcp/sim/fake_pixelweb.py`, real HTTP). Each step depends only on the ones before it and
@@ -21,6 +21,8 @@ at steps 1, 5 and 6 by number, so keep the numbering if you edit this file.
 | Interplay with the frontend's own marquee changes | verified on hardware | 5 |
 | The screensaver's attract lock; `stop_widgets` releasing it | verified on hardware | 5 |
 | `show_default_marquee` (pixelweb 8.0.14+) | verified on hardware | 2 |
+| `play_overlay` (GIF overlays, `return_after`) | verified on hardware (queue and loops not tried) | 2.8 |
+| `list_event_effects`, game event effect overlays | verified on hardware (the 404 on pixelweb < 8.0.26 not seen) | 2.9 |
 | Pulse effects, fills, clearing, brightness cap | verified against simulator only | 6 |
 | Dry run and ActionResult | verified on hardware | 7 |
 | Log redaction (shared logsafe.py) | verified on hardware | 1 |
@@ -100,11 +102,22 @@ PX-EFFECTS-LIST; PX-LISTS was contradicted here (see 5).
    **record** the status and body (PX-REPLIES says missing artwork answers 200 and empty, the docs say it
    is an error), and the status of a PNG-only game's overlay. If you can catch a "Write in progress", record
    that too.
+
+   *2026-12-05, pixelweb 8.2.0 (details in PX-OVERLAY's note):* played once and came back by itself
+   (~10 s); `return_after=5` came back sooner; `stay` left the marquee blank; a second overlay replaced the
+   first at once; `current_game` didn't move; under a locked clock the overlay played and the clock showed
+   afterwards. A missing GIF and a PNG-only game both answered `200` with an empty body and nothing played.
+   Not tried: "Write in progress". A ROM name that is a number (`1942`) needed `rom='"1942"'` with the
+   `call` of that day; `call` now keeps it as text.
 9. Game event effects (PX-EFFECTS-LIST). `curl -si "http://$PIXELCADE_URL:8080/effects/list" | head -c 600`:
    **record** the status, the shape, and the pixelweb version (needs 8.0.26; older should be 404, and
    `call list_event_effects` then says so). Then `call list_event_effects limit=5`, and
    `call play_overlay system=mameoutput rom=generic_shot`: **record** whether it plays on the LED and
    whether the marquee returns. Try an effect with `led: false` and **record** the reply.
+
+   *2026-12-05, pixelweb 8.2.0 (details in PX-EFFECTS-LIST's note):* `200`, 147 effects, `lcdListed` false,
+   `event` on 18 rows only; `generic_shot` played briefly and the marquee came back. Not run: `led: false`
+   (every effect here is `led: true`) and the 404 on an older pixelweb.
 
 ## 3. Text
 

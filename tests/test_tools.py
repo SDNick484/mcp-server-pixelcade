@@ -369,12 +369,22 @@ async def test_play_overlay_return_after_schema(mcp_client):
     } in options
 
 
-async def test_play_overlay_missing_gif_is_an_error_that_names_both_causes(mcp_client, fake):
-    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="nosuchgame")
+# ASSUMPTION PX-OVERLAY: pixelweb 8.2.0 answered 200 and empty for a missing GIF and a PNG-only game.
+@pytest.mark.parametrize("rom", ["nosuchgame", "galaga"])  # galaga: a PNG only
+async def test_play_overlay_without_a_gif_answers_ok_and_plays_nothing(mcp_client, fake, rom):
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom=rom)
+    assert not r.is_error and r.structured_content["outcome"] == "done"
+    assert fake.overlays == []
+
+
+async def test_play_overlay_404_is_an_error_that_names_both_causes(mcp_client, fake):
+    fake.routes["/animation/overlay/mame/pacman"] = (404, "404 page not found")
+    r = await call(mcp_client, "pixelcade_play_overlay", system="mame", rom="pacman")
     assert r.is_error and "no GIF by that name" in text(r) and "too old" in text(r) and "kind='animated'" in text(r)
 
 
-async def test_play_overlay_missing_effect_points_at_the_effects_list(mcp_client, fake):
+async def test_play_overlay_404_effect_points_at_the_effects_list(mcp_client, fake):
+    fake.routes["/animation/overlay/mameoutput/nosuch"] = (404, "404 page not found")
     r = await call(mcp_client, "pixelcade_play_overlay", system="mameoutput", rom="nosuch")
     assert r.is_error and "8.0.26" in text(r) and "list_event_effects" in text(r)
 
@@ -404,15 +414,17 @@ async def test_play_overlay_is_rate_limited(mcp_client, fake, monkeypatch):
 async def test_list_event_effects_defaults_to_led(mcp_client, fake):
     r = (await call(mcp_client, "pixelcade_list_event_effects")).structured_content
     assert fake.last == "/effects/list"
-    assert r["total"] == 4 and r["matches"] == 3 and not r["truncated"] and "note" not in r
-    assert [e["name"] for e in r["effects"]] == ["generic_shot", "racing_winner", "startup_coin1"]
-    assert r["effects"][0] == {"name": "generic_shot", "event": "shot fired", "led": True, "lcd": True}
+    assert r["total"] == 5 and r["matches"] == 4 and not r["truncated"] and "note" not in r
+    assert [e["name"] for e in r["effects"]] == ["1942_explosion", "generic_shot", "racing_winner", "startup_coin1"]
+    # Most rows on 8.2.0 have no event at all.
+    assert r["effects"][0] == {"name": "1942_explosion", "event": None, "led": True, "lcd": False}
+    assert r["effects"][1] == {"name": "generic_shot", "event": "shot fired", "led": True, "lcd": True}
     assert all("play" not in e for e in r["effects"])  # pixelweb's play path is never passed on
 
 
 async def test_list_event_effects_led_only_false_adds_lcd_only(mcp_client, fake):
     r = (await call(mcp_client, "pixelcade_list_event_effects", led_only=False)).structured_content
-    assert r["matches"] == 4 and "lcd_only_demo" in [e["name"] for e in r["effects"]]
+    assert r["matches"] == 5 and "lcd_only_demo" in [e["name"] for e in r["effects"]]
 
 
 async def test_list_event_effects_contains_matches_name_or_event(mcp_client, fake):
@@ -424,7 +436,7 @@ async def test_list_event_effects_contains_matches_name_or_event(mcp_client, fak
 
 async def test_list_event_effects_limit_and_empty_note(mcp_client, fake):
     r = (await call(mcp_client, "pixelcade_list_event_effects", limit=1)).structured_content
-    assert (r["matches"], len(r["effects"]), r["truncated"]) == (3, 1, True)
+    assert (r["matches"], len(r["effects"]), r["truncated"]) == (4, 1, True)
     r = (await call(mcp_client, "pixelcade_list_event_effects", contains="demo")).structured_content
     assert r["effects"] == [] and "led_only=false" in r["note"] and "'demo'" in r["note"]
 
@@ -461,7 +473,9 @@ async def test_widget_rejects_parameters_for_another_widget(mcp_client, fake):
 
 
 async def test_stop_widgets_and_blank(mcp_client, fake):
-    await call(mcp_client, "pixelcade_stop_widgets")
+    r = (await call(mcp_client, "pixelcade_stop_widgets")).structured_content
+    # ASSUMPTION PX-REPLIES: 8.2.0 answers /attract/stop with a body, which the detail passes on.
+    assert r["detail"] == 'Stopped widgets (pixelweb: {"status":"stopped","stopped":["widgets"]})'
     await call(mcp_client, "pixelcade_blank_display")
     # A marquee reads /currentgame first, to remember the frontend's (PX-CURRENTGAME).
     assert fake.requests == ["/attract/stop", "/currentgame", "/arcade/stream/black/dummy"]

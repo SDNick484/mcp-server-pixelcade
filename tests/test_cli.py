@@ -148,6 +148,19 @@ def test_call(env, capsys):
     assert code == 0 and json.loads(out)["sent"] == ["GET /text?t=HELLO&c=cyan"]
 
 
+def test_call_keeps_a_number_as_text_where_the_tool_takes_text(env, capsys):
+    # Seen on hardware 2026-12-05: rom=1942 became the integer 1942 and the tool refused it.
+    code, out, err = run(["call", "show_game_marquee", "system=mame", "rom=1942"], capsys)
+    assert code == 0, err
+    assert json.loads(out)["sent"] == ["GET /arcade/stream/mame/1942"]
+    code, out, _ = run(["call", "show_text", "text=7", "loops=2"], capsys)
+    assert code == 0 and json.loads(out)["sent"] == ["GET /text?t=7&l=2"]
+    # A field that takes a number or a word still gets the number.
+    code, out, err = run(["call", "play_overlay", "system=mame", "rom=digdug", "return_after=5"], capsys)
+    assert code == 0, err
+    assert json.loads(out)["sent"] == ["GET /animation/overlay/mame/digdug?return=5"]
+
+
 def test_call_dry_run_sends_nothing(env, capsys):
     code, out, _ = run(["call", "--dry-run", "blank_display"], capsys)
     assert code == 0 and json.loads(out)["outcome"] == "dry_run"

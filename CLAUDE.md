@@ -73,7 +73,7 @@ reasoning behind non-obvious changes instead of only making them.
 The authoritative list, with ids and status, is `assumptions.py`; this is the readable summary.
 
 From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/alinke/pixelcade-linux,
-`batocera/scripts/`); **not yet verified on hardware**:
+`batocera/scripts/`), and from the hardware runs; each id's status is in `assumptions.py`:
 - All control is GET. Flags are bare (`?nogif`, `?nointerrupt`, `?cycle`); the hook scripts encode
   spaces as `%20` (RFC 3986 unreserved characters only), so URLs are built by hand, not with `params=`.
 - The one POST is a read: `/api/images/list` with `{"name": "<folder>"}`, the endpoint pixelweb's own web
@@ -82,7 +82,8 @@ From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/
 - `/currentgame` is the last game or system marquee shown **by anyone** (frontend, screensaver, us):
   `mame%digdug`, or `snes%` after a system marquee. So `show_current_game` can't just read it: the server
   remembers the frontend's own (`server._Marquees`), reading it before each marquee it shows.
-- Controls answer 200 with an empty body, even for missing artwork (PX-REPLIES).
+- Controls answer 200 with an empty body, even for missing artwork (PX-REPLIES); on 8.2.0 `/attract/stop`
+  answers `{"status":"stopped","stopped":["widgets"]}`.
 - Text line breaks are the literal two characters `\n` inside `t=`.
 - Queueing: `l=N` (N >= 1) queues; a call without `l` interrupts and clears the queue. Scripted queue
   items carry `event=FEScroll`.
@@ -100,8 +101,10 @@ From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/
   OK but change nothing; `stop_widgets` releases it (PX-ATTRACT-LOCK).
 - `/animation/overlay/{system}/{rom}` (GIF only) plays once over the marquee; `?return` (what `play_overlay`
   sends by default) or `?return=N` hands it back to the current game by itself, so `_Marquees` isn't
-  involved. `system=mameoutput` plays a game event effect, and `/effects/list` lists them (pixelweb 8.0.26+).
-  Documented only: PX-OVERLAY, PX-EFFECTS-LIST. The error replies are unknown.
+  involved. `system=mameoutput` plays a game event effect, and `/effects/list` lists them (pixelweb 8.0.26+;
+  `event` on some rows only). Seen on 8.2.0 (PX-OVERLAY, PX-EFFECTS-LIST): no `return` leaves the marquee
+  blank, a second overlay replaces the first, overlays play through a lock, `/currentgame` doesn't move, and
+  a missing GIF or PNG-only game answers 200 and empty and plays nothing.
 - `/defaultmarquee` exists from pixelweb 8.0.14 (release notes only, PX-DEFAULT-MARQUEE). Pixelweb 8.x is
   otherwise Sidekick work; the API we use is unchanged.
 

@@ -75,17 +75,62 @@ async def _cmd_simulate(args: argparse.Namespace) -> int:
         fake.stop()
 
 
-def _parse_args(raw_args: list[str]) -> dict[str, object] | None:
-    out: dict[str, object] = {}
+def _parse_args(raw_args: list[str]) -> dict[str, str] | None:
+    out: dict[str, str] = {}
     for pair in raw_args:
         key, sep, raw = pair.partition("=")
         if not sep:
             print(f"arguments are key=value, got {pair!r}", file=sys.stderr)
             return None
+        out[key] = raw
+    return out
+
+
+_JSON_TYPES: tuple[tuple[type, str], ...] = (
+    (bool, "boolean"),  # before int: True is an int too
+    (int, "integer"),
+    (float, "number"),
+    (list, "array"),
+    (dict, "object"),
+    (type(None), "null"),
+)
+
+
+def _schema_types(schema: object) -> set[str]:
+    """Every JSON type a property's schema accepts, through anyOf/oneOf and const/enum."""
+    if not isinstance(schema, dict):
+        return set()
+    found: set[str] = set()
+    declared = schema.get("type")
+    found.update([declared] if isinstance(declared, str) else declared or [])
+    if "const" in schema or "enum" in schema:
+        values = schema.get("enum", [schema.get("const")])
+        found.update("string" if isinstance(v, str) else "integer" if isinstance(v, int) else "other" for v in values)
+    for key in ("anyOf", "oneOf"):
+        for sub in schema.get(key, []):
+            found |= _schema_types(sub)
+    return found
+
+
+def _typed_args(raw: dict[str, str], input_schema: dict[str, object]) -> dict[str, object]:
+    """Decode key=value as JSON (lock=true -> True, loops=3 -> 3) unless the tool takes text there.
+
+    rom=1942 stays the string "1942": a ROM name that looks like a number is still a name.
+    """
+    props = input_schema.get("properties")
+    props = props if isinstance(props, dict) else {}
+    out: dict[str, object] = {}
+    for key, text in raw.items():
         try:
-            out[key] = json.loads(raw)  # lock=true -> True, loops=3 -> 3
+            value: object = json.loads(text)
         except json.JSONDecodeError:
-            out[key] = raw  # text=hello -> a string
+            out[key] = text  # text=hello -> a string
+            continue
+        accepts = _schema_types(props.get(key))
+        kind = next((name for t, name in _JSON_TYPES if isinstance(value, t)), "string")
+        if "string" in accepts and kind not in accepts and not (kind == "integer" and "number" in accepts):
+            value = text
+        out[key] = value
     return out
 
 
@@ -103,14 +148,14 @@ async def _cmd_call(tool: str, raw_args: list[str]) -> int:
             for t in (await c.list_tools()).tools:
                 print(f"{t.name:<28} {(t.description or '').splitlines()[0]}")
             return 0
-        available = {t.name for t in (await c.list_tools()).tools}
+        schemas = {t.name: t.input_schema for t in (await c.list_tools()).tools}
         target_tool = tool
-        if target_tool not in available:
-            if f"pixelcade_{target_tool}" in available:
+        if target_tool not in schemas:
+            if f"pixelcade_{target_tool}" in schemas:
                 target_tool = f"pixelcade_{target_tool}"
-            elif target_tool in ("status", "get_status") and "pixelcade_get_status" in available:
+            elif target_tool in ("status", "get_status") and "pixelcade_get_status" in schemas:
                 target_tool = "pixelcade_get_status"
-        result = await c.call_tool(target_tool, tool_args)
+        result = await c.call_tool(target_tool, _typed_args(tool_args, schemas.get(target_tool) or {}))
     if result.is_error:
         print(" ".join(getattr(part, "text", "") for part in result.content) or "error", file=sys.stderr)
         return 1
