@@ -4,7 +4,7 @@
 
 ### Added
 
-- `pixelcade_play_overlay` plays a GIF once over the marquee through pixelweb's `/animation/overlay/<system>/<rom>` and, by default, sends `?return` so the marquee goes back to the current game by itself (`return_after` takes 1 to 60 seconds, or `"stay"`). With `system=mameoutput` it plays a game event effect. `pixelcade_list_event_effects` (read-only) lists the effects from `/effects/list`, LED-capable ones by default; it needs pixelweb 8.0.26 or newer and says so on a 404. New assumptions PX-OVERLAY and PX-EFFECTS-LIST, not yet seen on hardware (HARDWARE_VALIDATION.md step 2.8 and 2.9).
+- `pixelcade_play_overlay` plays a GIF once over the marquee through pixelweb's `/animation/overlay/<system>/<rom>` and, by default, sends `?return` so the marquee goes back to the current game by itself (`return_after` takes 1 to 60 seconds, or `"stay"`). With `system=mameoutput` it plays a game event effect. `pixelcade_list_event_effects` (read-only) lists the effects from `/effects/list`, LED-capable ones by default; it needs pixelweb 8.0.26 or newer and says so on a 404. New assumptions PX-OVERLAY and PX-EFFECTS-LIST, seen on hardware since (HARDWARE_VALIDATION.md steps 2.8 and 2.9; see the 2026-12-05 run below).
 - `pixelcade_pulse_stop` ends the running effect in one Pulse zone (`/ledstrip/zone/<zone>/stop`), or in all zones (`/ledstrip/zone/all/stop`) when no zone is given, without turning the LEDs off (`pixelcade_pulse_clear` does that). What the LEDs show after a stop is not documented, so it is recorded as unknown (PX-ZONE-STOP, not yet seen on hardware). Same `power-off` tier and Pulse rate limit as `pixelcade_pulse_clear`.
 - `pixelcade_pulse_effect` takes `also_zones` (up to 5 more, 6 zones in all): with two or more zones it sends one `/ledstrip/batch/simple?zones=...&effect=...` request so the strips start together, instead of one call per zone. One zone still sends `/ledstrip/zone/<zone>/effect/<effect>` unchanged. Every zone and the effect name get the same validation as before, a repeated zone is refused, `intensity` respects the brightness cap, and `color2` is refused with more than one zone (the batch endpoint documents no secondary color). New assumption PX-BATCH, not yet seen on hardware (HARDWARE_VALIDATION.md step 6.6).
 - Continuous deployment with [ha-deploy](https://github.com/SDNick484/ha-deploy)'s release mode: `deploy/app.toml` (the manifest), `deploy/release/build.sh` (an unprivileged build of one release), and a CI `release` job (`deploy/release/rehearse.sh`) that runs a real adopt, deploy, and rollback in an Alpine container. `python -m pixelcade_mcp` now runs the command line.
@@ -22,6 +22,18 @@
 - The Alpine service and the command on `PATH` start the server with `python -m pixelcade_mcp` from the venv beside `run.sh`, and use `/opt/mcp-server-pixelcade/current` when it exists (release mode). A plain `install.sh` install behaves as before.
 - A Cloudflare Access service token now gets 403 unless its client ID is in `MCP_ALLOWED_SERVICE_TOKENS`. An admitted token (an automated caller) may only call the tiers in `MCP_AUTOMATION_TIERS` (default `read,power-off`).
 - `remote.py` and its tests synced from mcp-server-shared f4719e3 (also `ratelimit.py` and its tests).
+- Hardware run 2026-12-05 (pixelweb 8.2.0, HARDWARE_VALIDATION.md steps 2.8 and 2.9): PX-OVERLAY and
+  PX-EFFECTS-LIST are verified, both after correcting the claim. A second overlay replaces the first (the
+  docs said it overlaps); an overlay with no GIF answers 200 and plays nothing (the docs said it is an
+  error), so `play_overlay`'s notes and the simulator now say so; `/effects/list` has `event` on some rows
+  only. PX-REPLIES now records that `/attract/stop` answers with a JSON body on 8.2.0. Not yet tried: the
+  overlay against the queue and loop parameters, "Write in progress", and `/effects/list` on a pixelweb
+  older than 8.0.26.
+
+### Fixed
+
+- `mcp-server-pixelcade call` sent a number for a value that looks like one, so `rom=1942` was refused;
+  it now keeps text where the tool takes text.
 
 ## [0.1.0]
 

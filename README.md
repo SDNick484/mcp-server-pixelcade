@@ -6,7 +6,8 @@ MCP client such as Claude show game and system marquees, scroll text, run arcade
 widgets, and drive Pulse lighting effects.
 
 > **Status: early, tested on hardware except Pulse.** On a real V2 board (pixelweb 8.0.17, Batocera 43)
-> every marquee, text, widget and frontend tool has been checked, plus dry run; Pulse waits for strips. See
+> every marquee, text, widget and frontend tool has been checked, plus dry run; overlays and game event
+> effects were checked on pixelweb 8.2.0 (2026-12-05); Pulse waits for strips. See
 > [HARDWARE_VALIDATION.md](https://github.com/SDNick484/mcp-server-pixelcade/blob/main/HARDWARE_VALIDATION.md) and the [verification table](#verification-status).
 
 This is not an official Pixelcade project.
@@ -250,7 +251,9 @@ lasts until the next frontend event. `show_current_game` restores the frontend's
 **Overlays.** `play_overlay` is the tool for showing something briefly: pixelweb plays the GIF once over
 the marquee and, with `?return` (the default here), hands the marquee back to the current game itself, so
 there is nothing to remember and restore (PX-OVERLAY). `return_after` sets seconds instead (1 to 60), or
-`"stay"` sends no `return`. It needs a GIF: `list_artwork kind=animated` shows which exist, and
+`"stay"` sends no `return` and leaves the marquee blank. A second overlay replaces the first, and an
+overlay plays even through a locked widget. It needs a GIF, and pixelweb answers OK without one and
+plays nothing, so check first: `list_artwork kind=animated` shows which exist, and
 `system=mameoutput` with a name from `list_event_effects` plays a game event effect (pixelweb 8.0.26+,
 PX-EFFECTS-LIST). The LCD options (`color`, `lcd`, `coalesce`) are never sent.
 
@@ -316,7 +319,8 @@ Every pixelweb behavior the code relies on is listed in `src/pixelcade_mcp/assum
 source and how sure we are; the code cites each id where it depends on it, and
 [HARDWARE_VALIDATION.md](https://github.com/SDNick484/mcp-server-pixelcade/blob/main/HARDWARE_VALIDATION.md) has the step that confirms it. *high* means documented
 and used the same way by Pixelcade's own scripts; *medium* means documented only; *low* means our own
-guess. Hardware results so far are from pixelweb 8.0.17 on a V2 board (2026-10-22).
+guess. Hardware results so far are from pixelweb 8.0.17 on a V2 board (2026-10-22), and for overlays and
+game event effects pixelweb 8.2.0 on the same board (2026-12-05).
 
 | Assumption | Confidence | Status |
 |---|---|---|
@@ -332,8 +336,8 @@ guess. Hardware results so far are from pixelweb 8.0.17 on a V2 board (2026-10-2
 | `PX-FRONTEND` | high | hardware-verified |
 | `PX-WIDGETS` | medium | hardware-verified |
 | `PX-ATTRACT-LOCK` | medium | hardware-verified |
-| `PX-OVERLAY` | medium | simulator-only |
-| `PX-EFFECTS-LIST` | medium | simulator-only |
+| `PX-OVERLAY` | medium | hardware-verified |
+| `PX-EFFECTS-LIST` | medium | hardware-verified |
 | `PX-DEFAULT-MARQUEE` | low | hardware-verified |
 | `PX-ZONES` | medium | simulator-only |
 | `PX-ZONE-STOP` | medium | simulator-only |
