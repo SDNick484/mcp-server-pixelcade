@@ -225,6 +225,7 @@ All tools use the `pixelcade_` prefix to eliminate namespace collisions with sib
 | `pixelcade_play_animation`       | One of Pixelcade's built-in animations                                                         |
 | `pixelcade_play_overlay`         | A GIF played once over the marquee, which then goes back to the current game by itself (or after N seconds) |
 | `pixelcade_show_widget`          | Clock (19 arcade themes), weather, stocks, sports scores, or the attract-mode playlist          |
+| `pixelcade_clear_queue`          | Stop queued marquees and drop the ones still waiting, then put back the current game's marquee  |
 | `pixelcade_stop_widgets`         | Stop widgets/attract mode and return to arcade mode                                            |
 | `pixelcade_blank_display`        | Black screen                                                                                   |
 | `pixelcade_pulse_effect`         | Run an effect on a Pulse zone (`rainbow`, `fire`, `mame_pacman`, …) with colors, speed, loops; `also_zones` runs it on up to 6 zones in one request (`/ledstrip/batch/simple`) |

@@ -34,6 +34,8 @@
 
 - `mcp-server-pixelcade call` sent a number for a value that looks like one, so `rom=1942` was refused;
   it now keeps text where the tool takes text.
+- The README's tool table lists `pixelcade_clear_queue`, and a test now checks the table and the documented `call` commands
+  against the server's tools.
 
 ## [0.1.0]
 
