@@ -17,6 +17,7 @@
 
 ### Changed
 
+- The minimum `mcp` is now 2.4 (was 2.3), the release the tests run on, so an upgrade of an existing install moves to it. The minimum PyJWT is now 2.15 (was 2.10): older versions can raise a `RecursionError` in the key lookup of the Cloudflare Access check (GHSA-42vr-xj54-vc7v).
 - `pixelcade_pulse_clear` for one zone now sends the documented `/ledstrip/zone/<zone>/clear` (which also stops effects), not `/ledstrip/<zone>/clear`. The simulator accepts both documented forms. All zones is still `/ledstrip/clear`.
 - PX-POWER now follows pixelcade.org/pulse: the V2 board powers up to 90 LEDs at reduced brightness, with thermal protection at 55, 60, and 65 C. `get_status` (`pulse.warning`) and `doctor` warn when pixelweb reports more than 90 LEDs. The brightness cap stays 128.
 - The Alpine service and the command on `PATH` start the server with `python -m pixelcade_mcp` from the venv beside `run.sh`, and use `/opt/mcp-server-pixelcade/current` when it exists (release mode). A plain `install.sh` install behaves as before.
