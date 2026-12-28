@@ -40,6 +40,9 @@ reasoning behind non-obvious changes instead of only making them.
   rollback. The init script and the command on `PATH` use `/opt/mcp-server-pixelcade/current` when it
   exists. A release is built in one place and run from another, so nothing may start the server through
   `venv/bin/mcp-server-pixelcade`: use `python -m pixelcade_mcp`.
+- `examples/home-assistant-agent-marquee/`: a Home Assistant package, automation and saved vigil answers; the server
+  isn't involved. `tests/test_agent_marquee_example.py` checks its templates and its overlay URL (dev deps `jinja2`,
+  `pyyaml`). Placeholders only.
 - `tests/`: `conftest.py` (a `FakePixelweb` per test; `MockPixelweb` on `httpx.MockTransport` only for
   failures a socket can't produce, like DNS errors), `test_config`, `test_client`, `test_tools` (in-process
   MCP `Client`, dry run, faults), `test_cli`, `test_assumptions`, `test_logsafe`, `test_stdio`, `test_remote`

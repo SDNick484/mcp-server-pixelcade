@@ -1,0 +1,103 @@
+# The automation, as Home Assistant's editor shows it (Edit in YAML). It needs the package and two
+# helpers: input_boolean.agent_marquee, and timer.agent_marquee_reminder (15 minutes, restored after a
+# restart). Change light.office_lights and binary_sensor.batocera_playing to entities of your own.
+alias: Agent marquee
+description: >-
+  Plays a GIF over the arcade marquee when a Claude Code session waits for a permission or an answer,
+  and again every 15 minutes while any still waits.
+mode: parallel
+max: 10
+triggers:
+  - trigger: state
+    id: new_wait
+    entity_id: sensor.agent_marquee_last_signature
+    not_to:
+      - unavailable
+      - unknown
+  - trigger: timer.finished
+    id: reminder
+    target:
+      entity_id: timer.agent_marquee_reminder
+  - trigger: homeassistant
+    id: started
+    event: start
+actions:
+  # `stop` ends the whole run. A failed `condition` in here would end only its own branch, and the
+  # run would go on and play.
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: new_wait
+        sequence:
+          # Only ids that were not there before count. Without a known "before" (the first run ever)
+          # there is nothing to compare with, so nothing is new.
+          - variables:
+              before: "{{ trigger.from_state.state if trigger.from_state else 'unknown' }}"
+              new_ids: >-
+                {{ [] if before in ['unknown', 'unavailable'] else
+                   trigger.to_state.state.split() | reject('in', before.split() + ['clear']) | list }}
+          - if:
+              - condition: template
+                value_template: "{{ new_ids | count == 0 }}"
+            then:
+              - stop: No new session waits
+          # The wait has to last 20 seconds: this ends early, and quietly, when it was answered.
+          - wait_template: >-
+              {{ states('sensor.agent_marquee_last_signature').split()
+                 | select('in', new_ids) | list | count == 0 }}
+            timeout: "00:00:20"
+            continue_on_timeout: true
+          - if:
+              - condition: template
+                value_template: "{{ wait.completed }}"
+            then:
+              - stop: Answered within 20 seconds
+      # A timer that ran out while Home Assistant was down finished before this automation listened.
+      # So after a start with no timer running, whatever waits gets its reminder now. The delay lets a
+      # wait that began during the restart go through the branch above first, which starts the timer.
+      - conditions:
+          - condition: trigger
+            id: started
+        sequence:
+          - delay: "00:00:30"
+          - if:
+              - condition: state
+                entity_id: timer.agent_marquee_reminder
+                state: active
+            then:
+              - stop: The reminder timer still runs
+  # Go on only while something waits.
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: sensor.agent_marquee_last_signature
+        state:
+          - clear
+          - unavailable
+          - unknown
+  # Start the 15 minutes again before the checks below, so a reminder that is held back (the office is
+  # dark) does not end the reminders.
+  - action: timer.start
+    target:
+      entity_id: timer.agent_marquee_reminder
+    data:
+      duration: "00:15:00"
+  - condition: state
+    entity_id: input_boolean.agent_marquee
+    state: "on"
+  - condition: or
+    conditions:
+      - condition: state
+        entity_id: light.office_lights
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.batocera_playing
+        state: "on"
+  - condition: numeric_state
+    entity_id: sensor.agent_marquee_waiting
+    above: 0
+  # A cabinet that is off is not an error worth a red automation: go on without it.
+  - action: rest_command.agent_marquee_play
+    continue_on_error: true
+    data:
+      gif: "agent-waiting-{{ [states('sensor.agent_marquee_waiting') | int, 3] | min }}"

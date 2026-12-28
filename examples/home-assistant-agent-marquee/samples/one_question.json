@@ -1,0 +1,73 @@
+{
+ "start": "2026-01-15T10:01:00+00:00",
+ "end": "2026-01-15T10:02:00+00:00",
+ "machines": [
+  "desktop"
+ ],
+ "lanes": [
+  {
+   "machine": "desktop",
+   "run": "0a1b2c3d-1111-4111-8111-111111111111",
+   "parent": null,
+   "harness": "claude-code",
+   "label": "project-1",
+   "kind": "main",
+   "depth": 0,
+   "row": 0,
+   "start": "2026-01-15T10:01:00+00:00",
+   "end": null,
+   "segments": [
+    {
+     "start": "2026-01-15T10:01:00+00:00",
+     "end": "2026-01-15T10:02:00+00:00",
+     "state": "running",
+     "waiting_on": null,
+     "inferred": false
+    },
+    {
+     "start": "2026-01-15T10:01:00+00:00",
+     "end": "2026-01-15T10:02:00+00:00",
+     "state": "requires_action",
+     "waiting_on": "question",
+     "inferred": false
+    }
+   ],
+   "hidden_children": 0,
+   "summary": null
+  },
+  {
+   "machine": "desktop",
+   "run": "9f8e7d6c-2222-4222-8222-222222222222",
+   "parent": null,
+   "harness": "claude-code",
+   "label": "project-2",
+   "kind": "main",
+   "depth": 0,
+   "row": 1,
+   "start": "2026-01-15T10:01:00+00:00",
+   "end": null,
+   "segments": [
+    {
+     "start": "2026-01-15T10:01:00+00:00",
+     "end": "2026-01-15T10:02:00+00:00",
+     "state": "running",
+     "waiting_on": null,
+     "inferred": false
+    }
+   ],
+   "hidden_children": 0,
+   "summary": null
+  }
+ ],
+ "links": [],
+ "cursor": 42,
+ "now": "2026-01-15T10:02:00+00:00",
+ "contact": {
+  "desktop": {
+   "at": "2026-01-15T10:02:00+00:00",
+   "silent": false
+  }
+ },
+ "unverified": {},
+ "no_waiting": []
+}

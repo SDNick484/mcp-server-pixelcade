@@ -346,6 +346,12 @@ game event effects pixelweb 8.2.0 on the same board (2026-12-05).
 | `PX-BRIGHTNESS` | medium | simulator-only |
 | `PX-POWER` | high | simulator-only |
 
+## Examples
+
+- [examples/home-assistant-agent-marquee](https://github.com/SDNick484/mcp-server-pixelcade/tree/main/examples/home-assistant-agent-marquee):
+  Home Assistant plays a GIF over the marquee when a Claude Code session waits for you. It uses the overlay URL
+  directly, without this server.
+
 ## Not yet included
 
 - Pulse **batch zone control**, **MAX7219** 7-segment/dot-matrix displays, and **mini LCD** (`/ministats`)
