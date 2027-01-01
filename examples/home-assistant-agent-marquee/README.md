@@ -20,6 +20,8 @@ README).
 | `automation.yaml` | When to play, and which GIF |
 | `secrets.example.yaml` | The addresses and the token the package needs |
 | `samples/` | Saved hub answers (made up), used by `tests/test_agent_marquee_example.py` |
+| `gifs/` | The three GIFs the automation plays (see [GIFs](#gifs)) |
+| `make_gifs.py` | Draws the GIFs |
 
 ## What counts
 
@@ -58,12 +60,42 @@ machine must not be null. Without it the hub can be 15 minutes behind.
 
    Copy `agent_marquee.yaml` to `/config/packages/`, and add the four lines of `secrets.example.yaml`, with your
    values, to `/config/secrets.yaml`.
-3. **Helpers.** Under Settings > Devices & services > Helpers, create a toggle named `Agent marquee`, and a timer
+3. **GIFs.** Copy the three GIFs to the cabinet's `user` folder (see [GIFs](#gifs)).
+4. **Helpers.** Under Settings > Devices & services > Helpers, create a toggle named `Agent marquee`, and a timer
    named `Agent marquee reminder` of 15 minutes with *Restore* on.
-4. **Automation.** Create an empty automation, choose *Edit in YAML*, and paste `automation.yaml`. Change
+5. **Automation.** Create an empty automation, choose *Edit in YAML*, and paste `automation.yaml`. Change
    `light.office_lights` and `binary_sensor.batocera_playing` to entities of your own.
-5. Check the configuration under Developer tools, then **restart** Home Assistant. A reload isn't enough the first
+6. Check the configuration under Developer tools, then **restart** Home Assistant. A reload isn't enough the first
    time, because `rest` and `rest_command` aren't loaded yet. Turn the toggle on.
+
+## GIFs
+
+The automation plays `agent-waiting-N` from pixelweb's `user` folder, where N is the number of waiting sessions, at
+most 3. Each GIF is 128x32 and lasts 3.5 seconds (35 frames of 100 ms): the count drops in on the left, a cyan
+`WAITING` slides in from the right, a magenta chase-light border runs around the edge, and the count flashes white
+twice. The count's color rises with urgency:
+
+| File | Count | Color |
+| --- | --- | --- |
+| `gifs/agent-waiting-1.gif` | `1` | yellow |
+| `gifs/agent-waiting-2.gif` | `2` | orange |
+| `gifs/agent-waiting-3.gif` | `3+` | red |
+
+They are original pixel art, drawn by `make_gifs.py` from a hand-drawn 5x7 font. To change them, edit the script and
+regenerate them (it needs Pillow):
+
+```sh
+python3 make_gifs.py gifs
+```
+
+`--preview` also writes LED-style previews (`agent-waiting-N-preview.gif` and `agent-waiting-N-still.png`) for
+looking at on a computer; don't copy those to the cabinet.
+
+Copy the GIFs to the cabinet's `user` folder, with your cabinet's address in place of `<arcade>`:
+
+```sh
+scp gifs/agent-waiting-*.gif root@<arcade>:/userdata/system/pixelcade/user/
+```
 
 ## Why it is built this way
 
