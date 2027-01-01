@@ -254,8 +254,8 @@ the marquee and, with `?return` (the default here), hands the marquee back to th
 there is nothing to remember and restore (PX-OVERLAY). `return_after` sets seconds instead (1 to 60), or
 `"stay"` sends no `return` and leaves the marquee blank. A second overlay replaces the first, and an
 overlay plays even through a locked widget. It needs a GIF, and pixelweb answers OK without one and
-plays nothing, so check first: `list_artwork kind=animated` shows which exist, and
-`system=mameoutput` with a name from `list_event_effects` plays a game event effect (pixelweb 8.0.26+,
+plays nothing, so check first: `list_artwork kind=animated` shows which exist. `system=user` plays
+your own GIFs from the cabinet's `user` folder, and `system=mameoutput` with a name from `list_event_effects` plays a game event effect (pixelweb 8.0.26+,
 PX-EFFECTS-LIST). The LCD options (`color`, `lcd`, `coalesce`) are never sent.
 
 **Locks.** `show_widget(lock=true)` sends `?nointerrupt`, which Pixelcade documents as preventing
@@ -345,6 +345,12 @@ game event effects pixelweb 8.2.0 on the same board (2026-12-05).
 | `PX-BATCH` | medium | simulator-only |
 | `PX-BRIGHTNESS` | medium | simulator-only |
 | `PX-POWER` | high | simulator-only |
+
+## Examples
+
+- [examples/home-assistant-agent-marquee](https://github.com/SDNick484/mcp-server-pixelcade/tree/main/examples/home-assistant-agent-marquee):
+  Home Assistant plays a GIF over the marquee when a Claude Code session waits for you. It uses the overlay URL
+  directly, without this server.
 
 ## Not yet included
 

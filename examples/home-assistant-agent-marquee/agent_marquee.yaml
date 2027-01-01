@@ -1,0 +1,79 @@
+# Agent marquee: a Home Assistant package. Copy it to /config/packages/agent_marquee.yaml.
+#
+# It asks a vigil hub which Claude Code sessions wait for a person, and gives the automation
+# (automation.yaml) a command that plays a GIF over a Pixelcade marquee. Addresses and the token
+# are in secrets.yaml; secrets.example.yaml lists them.
+
+rest:
+  - resource: !secret agent_marquee_vigil_url
+    headers:
+      CF-Access-Client-Id: !secret agent_marquee_access_client_id
+      CF-Access-Client-Secret: !secret agent_marquee_access_client_secret
+    scan_interval: 10
+    timeout: 5
+    # One request, two sensors. Both use the same rule for "waits for a person":
+    #   - the lane has not ended,
+    #   - its newest segment (the last one) waits on "permission" or "question"; "reply" is only a
+    #     finished turn,
+    #   - its machine still reports to the hub (contact.silent is not true).
+    # `availability` matters because Home Assistant doesn't check the HTTP status: an expired token
+    # gets a login page, which is not JSON and must not read as "nothing waits".
+    sensor:
+      - name: Agent marquee waiting
+        unique_id: agent_marquee_waiting
+        icon: mdi:robot-confused
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json.lanes is defined }}"
+        value_template: >-
+          {% set ns = namespace(runs=[]) %}
+          {% for lane in value_json.lanes if lane.end is none and lane.segments
+             and lane.segments[-1].waiting_on in ['permission', 'question']
+             and not value_json.contact.get(lane.machine, {}).get('silent', false) %}
+            {% set ns.runs = ns.runs + [lane.run] %}
+          {% endfor %}
+          {{ ns.runs | unique | list | count }}
+      # Which sessions wait, as short run ids: "0a1b2c3d 9f8e7d6c". A state holds 255 characters at
+      # most, and 28 ids of 8 with a space between them are 251. "clear" means nothing waits.
+      - name: Agent marquee signature
+        unique_id: agent_marquee_signature
+        icon: mdi:fingerprint
+        availability: "{{ value_json is defined and value_json.lanes is defined }}"
+        value_template: >-
+          {% set ns = namespace(runs=[]) %}
+          {% for lane in value_json.lanes if lane.end is none and lane.segments
+             and lane.segments[-1].waiting_on in ['permission', 'question']
+             and not value_json.contact.get(lane.machine, {}).get('silent', false) %}
+            {% set ns.runs = ns.runs + [lane.run[:8]] %}
+          {% endfor %}
+          {{ (ns.runs | unique | sort | list)[:28] | join(' ') or 'clear' }}
+
+template:
+  # The last signature the hub gave. It skips "unavailable" and "unknown" and survives a restart, so
+  # when the hub comes back with the same sessions waiting, this does not change and nothing plays.
+  # The start trigger is needed: the sensor above has its first value before this one listens.
+  - triggers:
+      - trigger: state
+        entity_id: sensor.agent_marquee_signature
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: sensor.agent_marquee_signature
+            state:
+              - unavailable
+              - unknown
+    sensor:
+      - name: Agent marquee last signature
+        unique_id: agent_marquee_last_signature
+        icon: mdi:fingerprint
+        state: "{{ states('sensor.agent_marquee_signature') }}"
+
+rest_command:
+  # The secret is a template: it holds {{ gif }}, which the automation fills in. A cabinet that is off
+  # fails after 5 seconds, and there is no retry.
+  agent_marquee_play:
+    url: !secret agent_marquee_overlay_url
+    method: get
+    timeout: 5
