@@ -30,7 +30,8 @@ A session waits when it has not ended and the newest thing the hub knows is that
 hearing from.
 
 - A new wait plays once it has lasted 20 seconds, so a prompt you answer right away stays quiet. With the 10-second
-  poll that is 20 to 30 seconds after the hub knows.
+  poll that is 20 to 30 seconds after the hub knows. For the same reason, one you answer just before the 20 seconds
+  are up can still play once.
 - While anything still waits, it plays again every 15 minutes.
 - It plays only when the office light is on or a game is running, and only while the helper is on.
 - When the hub comes back after an outage with the same sessions waiting, nothing plays.

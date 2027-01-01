@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -86,6 +87,26 @@ def test_the_command_plays_an_overlay_and_leaves_the_marquee_alone(fake, screens
         assert response.status == 200
     assert fake.overlays == ["/animation/overlay/user/agent-waiting-2?return"]
     assert fake.current_game == before
+
+
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_the_gifs_fit_the_marquee_and_last_3_to_4_seconds(count):
+    """Read by hand, so the tests need no Pillow: the header has the size, each frame's control block its delay."""
+    data = (EXAMPLE / "gifs" / f"agent-waiting-{count}.gif").read_bytes()
+    assert data[:6] == b"GIF89a"
+    assert struct.unpack("<HH", data[6:10]) == (128, 32)
+    delays = [struct.unpack("<H", m[1])[0] for m in re.finditer(rb"\x21\xf9\x04.(..).\x00", data, re.DOTALL)]
+    assert len(delays) > 20
+    assert 3 <= sum(delays) / 100 <= 4
+
+
+@pytest.mark.parametrize(
+    ("waiting", "gif"), [(1, "agent-waiting-1"), (2, "agent-waiting-2"), (3, "agent-waiting-3"), (7, "agent-waiting-3")]
+)
+def test_the_automation_picks_a_gif_that_exists(waiting, gif):
+    [template] = [step["data"]["gif"] for step in AUTOMATION["actions"] if "gif" in step.get("data", {})]
+    assert render(template, states=lambda entity_id: str(waiting)) == gif
+    assert (EXAMPLE / "gifs" / f"{gif}.gif").is_file()
 
 
 def test_the_automation_uses_what_the_package_defines():

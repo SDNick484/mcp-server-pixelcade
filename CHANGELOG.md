@@ -33,6 +33,9 @@
   overlay against the queue and loop parameters, "Write in progress", and `/effects/list` on a pixelweb
   older than 8.0.26.
 
+- PX-OVERLAY now records that overlays also play from the cabinet's `user` folder (seen 2027-01-01 on pixelweb
+  8.2.1), so `pixelcade_play_overlay` with `system=user` plays your own GIFs.
+
 ### Fixed
 
 - `mcp-server-pixelcade call` sent a number for a value that looks like one, so `rom=1942` was refused;

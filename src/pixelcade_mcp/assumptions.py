@@ -204,7 +204,8 @@ ASSUMPTIONS: tuple[Assumption, ...] = (
         "briefly and 1941 came back (a first send at 20:01:51 UTC wasn't watched). The claim was corrected from "
         "the docs: a second overlay overlaps the first; errors for a missing GIF. Not covered, and dropped from "
         "the claim: whether it bypasses the queue, whether loop parameters apply, the 'Write in progress' error, "
-        "an LCD.",
+        "an LCD. The user folder works as <console> too: on 2027-01-01 (pixelweb 8.2.1), with mame/alien3 running, "
+        "user/nicks-arcade-1 played once and the game's marquee came back.",
     ),
     Assumption(
         "PX-EFFECTS-LIST",

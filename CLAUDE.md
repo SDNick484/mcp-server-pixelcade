@@ -40,9 +40,9 @@ reasoning behind non-obvious changes instead of only making them.
   rollback. The init script and the command on `PATH` use `/opt/mcp-server-pixelcade/current` when it
   exists. A release is built in one place and run from another, so nothing may start the server through
   `venv/bin/mcp-server-pixelcade`: use `python -m pixelcade_mcp`.
-- `examples/home-assistant-agent-marquee/`: a Home Assistant package, automation and saved vigil answers; the server
-  isn't involved. `tests/test_agent_marquee_example.py` checks its templates and its overlay URL (dev deps `jinja2`,
-  `pyyaml`). Placeholders only.
+- `examples/home-assistant-agent-marquee/`: a Home Assistant package, automation, GIFs (drawn by `make_gifs.py`,
+  which needs Pillow) and saved vigil answers; the server isn't involved. `tests/test_agent_marquee_example.py` checks
+  its templates, overlay URL and GIFs (dev deps `jinja2`, `pyyaml`). Placeholders only.
 - `tests/`: `conftest.py` (a `FakePixelweb` per test; `MockPixelweb` on `httpx.MockTransport` only for
   failures a socket can't produce, like DNS errors), `test_config`, `test_client`, `test_tools` (in-process
   MCP `Client`, dry run, faults), `test_cli`, `test_assumptions`, `test_logsafe`, `test_stdio`, `test_remote`
@@ -107,7 +107,8 @@ From pixelcade.org/developers and Pixelcade's Batocera hook scripts (github.com/
   involved. `system=mameoutput` plays a game event effect, and `/effects/list` lists them (pixelweb 8.0.26+;
   `event` on some rows only). Seen on 8.2.0 (PX-OVERLAY, PX-EFFECTS-LIST): no `return` leaves the marquee
   blank, a second overlay replaces the first, overlays play through a lock, `/currentgame` doesn't move, and
-  a missing GIF or PNG-only game answers 200 and empty and plays nothing.
+  a missing GIF or PNG-only game answers 200 and empty and plays nothing. The `user` folder works as `{system}`
+  (seen on 8.2.1).
 - `/defaultmarquee` exists from pixelweb 8.0.14 (release notes only, PX-DEFAULT-MARQUEE). Pixelweb 8.x is
   otherwise Sidekick work; the API we use is unchanged.
 
