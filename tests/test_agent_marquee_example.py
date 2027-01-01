@@ -90,14 +90,14 @@ def test_the_command_plays_an_overlay_and_leaves_the_marquee_alone(fake, screens
 
 
 @pytest.mark.parametrize("count", [1, 2, 3])
-def test_the_gifs_fit_the_marquee_and_last_3_to_4_seconds(count):
+def test_the_gifs_fit_the_marquee_and_last_10_seconds(count):
     """Read by hand, so the tests need no Pillow: the header has the size, each frame's control block its delay."""
     data = (EXAMPLE / "gifs" / f"agent-waiting-{count}.gif").read_bytes()
     assert data[:6] == b"GIF89a"
     assert struct.unpack("<HH", data[6:10]) == (128, 32)
     delays = [struct.unpack("<H", m[1])[0] for m in re.finditer(rb"\x21\xf9\x04.(..).\x00", data, re.DOTALL)]
-    assert len(delays) > 20
-    assert 3 <= sum(delays) / 100 <= 4
+    assert len(delays) == 100
+    assert sum(delays) / 100 == 10
 
 
 @pytest.mark.parametrize(

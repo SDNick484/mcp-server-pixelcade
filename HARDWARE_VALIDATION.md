@@ -111,7 +111,8 @@ PX-EFFECTS-LIST; PX-LISTS was contradicted here (see 5).
    `call` of that day; `call` now keeps it as text.
 
    *2027-01-01, pixelweb 8.2.1:* your own GIFs work too. With a game running, `system=user
-   rom=nicks-arcade-1` played once and the game's marquee came back.
+   rom=nicks-arcade-1` played once and the game's marquee came back. During the cabinet's screensaver,
+   `system=user rom=agent-waiting-1` played once, and then the marquee of the game in the screensaver showed.
 9. Game event effects (PX-EFFECTS-LIST). `curl -si "http://$PIXELCADE_URL:8080/effects/list" | head -c 600`:
    **record** the status, the shape, and the pixelweb version (needs 8.0.26; older should be 404, and
    `call list_event_effects` then says so). Then `call list_event_effects limit=5`, and

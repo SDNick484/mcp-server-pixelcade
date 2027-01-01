@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate the agent marquee GIFs: agent-waiting-1, -2, and -3 (128x32).
 
-Original pixel art from a hand-drawn 5x7 font. Each GIF runs 3.5 s:
+Original pixel art from a hand-drawn 5x7 font. Each GIF runs 10 s:
 the count drops in while WAITING slides in from the right, a chase-light
-border runs, and the count flashes twice. Needs Pillow.
+border runs, and the count flashes twice every 2.4 s. Needs Pillow.
 
     python3 make_gifs.py [outdir] [--preview]
 
@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 
 W, H = 128, 32
 FRAME_MS = 100
-FRAMES = 35  # 3.5 s
+FRAMES = 100  # 10 s: 3.5 s was too short on the real marquee
 
 FONT = {
     "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
@@ -81,7 +81,7 @@ def frame(n, count):
     cx = 4 + (40 - cw) // 2
     cy_final = (H - 21) // 2
     cy = cy_final - max(0, 5 - n) * 6
-    flash = n in (12, 13, 16, 17)
+    flash = n % 24 in (12, 13, 16, 17)
     colour = WHITE if flash else COUNT_COLOUR[min(count, 3)]
     draw_text(img, label, cx, cy, 3, colour, 3)
     # Divider between the panels.

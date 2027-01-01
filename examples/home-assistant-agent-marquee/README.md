@@ -72,9 +72,9 @@ machine must not be null. Without it the hub can be 15 minutes behind.
 ## GIFs
 
 The automation plays `agent-waiting-N` from pixelweb's `user` folder, where N is the number of waiting sessions, at
-most 3. Each GIF is 128x32 and lasts 3.5 seconds (35 frames of 100 ms): the count drops in on the left, a cyan
-`WAITING` slides in from the right, a magenta chase-light border runs around the edge, and the count flashes white
-twice. The count's color rises with urgency:
+most 3. Each GIF is 128x32 and lasts 10 seconds (100 frames of 100 ms; 3.5 seconds turned out too short on the real
+marquee): the count drops in on the left, a cyan `WAITING` slides in from the right, a magenta chase-light border runs
+around the edge, and the count flashes white twice every 2.4 seconds. The count's color rises with urgency:
 
 | File | Count | Color |
 | --- | --- | --- |
